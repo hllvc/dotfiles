@@ -974,7 +974,7 @@ _versions_brew_state() {
   pinned=" $(brew list --pinned 2>/dev/null | tr '\n' ' ') "
   listing="$(brew list --versions "${formulae[@]}" 2>/dev/null || true)"
   info="$(brew info "${formulae[@]}" 2>/dev/null |
-    sed -n 's/^==> \([^:]*\): stable \([^ ,]*\).*/\1 \2/p' || true)"
+    sed -n 's/^==> \([^:]*\): \(.* → \)\{0,1\}stable \([^ ,]*\).*/\1 \3/p' || true)"
   for f in "${formulae[@]}"; do
     installed="$(awk -v f="$f" '$1 == f { print $NF }' <<<"$listing")"
     installed="${installed%_*}" # drop the brew revision: 3.8_1 → 3.8
