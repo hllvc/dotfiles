@@ -163,6 +163,10 @@ ZVM_VI_INSERT_ESCAPE_BINDKEY=jk
 ZVM_READKEY_ENGINE=nex
 ZVM_VI_HIGHLIGHT_BACKGROUND=#3c3836
 ZVM_LAZY_KEYBINDINGS=false
+# y/d/c/p go through the macOS clipboard (pbcopy/pbpaste), not only zvm's registers.
+ZVM_SYSTEM_CLIPBOARD_ENABLED=true
+# K on a command opens its man page in nvim, at the option under the cursor.
+ZVM_VI_MAN_PAGER=nvim
 # fzf: `**<Tab>` completion plus Ctrl-T (files), Ctrl-R (history), Alt-C (cd).
 # Hooked into zvm's init because zvm rebuilds the keymaps when it starts, which
 # would wipe any bindings made before it.
