@@ -5,6 +5,10 @@
 # instant_prompt=quiet.
 # Type `p10k configure` to generate another config.
 #
+# Hand-edited since: custom wdir segment and my_git_formatter changes. `p10k configure`
+# writes through the stow symlink into the dotfiles repo and would discard them; run it
+# with POWERLEVEL9K_CONFIG_FILE pointed elsewhere and merge by hand.
+#
 # Config for Powerlevel10k with 8-color lean prompt style. Type `p10k configure` to generate
 # your own config based on it.
 #
@@ -26,147 +30,291 @@
   # Custom 'wdir' segment that hides worktree directory from path display
   # since branch name is already shown in VCS segment
 
-  function _p9k_worktree_get_display_path() {
-    local dir="$PWD" git_path
-
-    # Walk up to find .git file (worktree indicator)
-    while [[ "$dir" != "/" ]]; do
-      git_path="${dir}/.git"
-      if [[ -f "$git_path" ]]; then
-        # Found .git file = this is a worktree
-        local git_link
-        read -r git_link < "$git_path"
-        git_link="${git_link#gitdir: }"
-        [[ "$git_link" != /* ]] && git_link="${dir}/${git_link}"
-        git_link="${git_link:A}"
-
-        # Only treat as worktree if gitdir points into worktrees/
-        if [[ "$git_link" == */worktrees/* ]]; then
-          local bare_root="${git_link%/worktrees/*}"
-          bare_root="${bare_root%/.bare}"
-
-          local rel_path="${PWD#$dir}"
-          REPLY="${bare_root}${rel_path}"
-          return 0
-        fi
-        # Otherwise it's a submodule or similar — fall through
-        break
-      elif [[ -d "$git_path" ]]; then
-        # Regular .git directory = not a worktree
-        break
+  # Display path for $PWD in REPLY. Inside a linked worktree it is <repo>/<subpath>:
+  # the worktree directory itself is dropped, since vcs shows the branch that names it.
+  # Handles <repo>/.bare (bare layout) and <repo>/.git (normal repo) common dirs; any
+  # other gitdir falls back to the real $PWD.
+  function _my_wdir_display_path() {
+    emulate -L zsh -o extended_glob
+    local dir=$PWD git_link common
+    REPLY=$PWD
+    while [[ $dir != / ]]; do
+      if [[ -f $dir/.git ]]; then
+        read -r git_link < $dir/.git
+        git_link=${git_link#gitdir: }
+        [[ $git_link == /* ]] || git_link=$dir/$git_link
+        git_link=${git_link:A}
+        [[ $git_link == */worktrees/[^/]## ]] || return 1
+        common=${git_link%/worktrees/*}
+        [[ $common == */(.bare|.git) ]] || return 1
+        REPLY=${common:h}${PWD#${(b)dir}}
+        return 0
       fi
-      dir="${dir:h}"
+      [[ -d $dir/.git ]] && return 1
+      dir=${dir:h}
     done
-
-    # Not in worktree - use real PWD
-    REPLY="$PWD"
     return 1
   }
 
-  function prompt_wdir() {
+  # Rendered wdir text in REPLY: ~ for $HOME, anchors (POWERLEVEL9K_SHORTEN_FOLDER_MARKER)
+  # and the last folder in bold, middle folders cut to 2 chars while the path is longer
+  # than POWERLEVEL9K_DIR_MAX_LENGTH. Folder names are %-escaped for prompt expansion.
+  # With POWERLEVEL9K_DIR_TRUNCATE_BEFORE_MARKER (anything but false), the path starts at
+  # the parent of the outermost project folder, kept as context (p10k's dir drops it):
+  #   ~/.repos/private/dotfiles/.shell/scripts        -> private/dotfiles/.shell/scripts
+  #   ~/.repos/stackguardian/foo/apps/web/src         -> stackguardian/foo/apps/web/src
+  # Outside a project, or with the project right below the start (~/proj), it is unchanged.
+  function _my_wdir_render() {
     emulate -L zsh -o extended_glob
+    local display_path i part check_path=
+    _my_wdir_display_path
+    display_path=$REPLY
+    if [[ $display_path == "$HOME" || $display_path == "$HOME"/* ]]; then
+      display_path="~${display_path#${(b)HOME}}"
+    fi
 
-    local display_path
-    _p9k_worktree_get_display_path
-    display_path="$REPLY"
-
-    # Substitute home directory with ~
-    display_path="${display_path/#$HOME/~}"
-
-    # Apply shortening: shorten non-anchor directories to 2 chars
-    local -a parts=("${(@s:/:)display_path}")
-    local result="" check_path="" i
-
-    # Find anchor directories (containing marker files)
-    local -a anchors=()
-    for ((i=1; i<=${#parts}; i++)); do
-      if [[ $i -eq 1 && "${parts[i]}" == "~" ]]; then
-        check_path="$HOME"
-      elif [[ $i -eq 1 && -z "${parts[i]}" ]]; then
+    local -a parts=("${(@s:/:)display_path}") marker
+    local -A anchor shorten
+    local first=0 last=$#parts
+    for ((i = 1; i <= last; i++)); do
+      part=$parts[i]
+      if (( i == 1 )) && [[ $part == '~' ]]; then
+        check_path=$HOME
+      elif [[ -z $part ]]; then
         continue
       else
-        check_path="${check_path}/${parts[i]}"
+        check_path+=/$part
       fi
-      # Check for anchor files using POWERLEVEL9K_SHORTEN_FOLDER_MARKER
-      local -a marker_files=( "${check_path}"/${~POWERLEVEL9K_SHORTEN_FOLDER_MARKER}(NY1) )
-      if (( $#marker_files )); then
-        anchors+=($i)
-      fi
+      (( first )) || first=$i
+      marker=( $check_path/${~POWERLEVEL9K_SHORTEN_FOLDER_MARKER}(NY1) )
+      (( $#marker )) && anchor[$i]=1
     done
+    if (( ! first )); then
+      REPLY=/
+      return
+    fi
 
-    # Truncate from left: shorten segments to 2 chars left-to-right until path fits
-    local max_len=${POWERLEVEL9K_DIR_MAX_LENGTH:-80}
-    local last_idx=${#parts}
-    local -a shorten=()
-    local path_len=${#display_path}
-
-    # Find first real (non-empty) segment index
-    local first_real_idx=0
-    for ((i=1; i<=${#parts}; i++)); do
-      if [[ -n "${parts[i]}" ]]; then
-        first_real_idx=$i
+    local start=$first
+    if [[ ${POWERLEVEL9K_DIR_TRUNCATE_BEFORE_MARKER:-false} != false ]]; then
+      for ((i = first + 1; i <= last; i++)); do
+        (( $+anchor[$i] )) || continue
+        (( i - 1 > first )) && start=$(( i - 1 ))
         break
-      fi
-    done
-
-    # Mark segments to shorten left-to-right until we fit
-    if (( path_len > max_len )); then
-      for ((i=1; i<=${#parts}; i++)); do
-        local part="${parts[i]}"
-        [[ -z "$part" ]] && continue
-        # Never shorten first real, last, or anchor segments
-        [[ $i -eq $first_real_idx || $i -eq $last_idx ]] && continue
-        local is_anchor=0
-        for a in "${anchors[@]}"; do
-          [[ $a -eq $i ]] && is_anchor=1 && break
-        done
-        (( is_anchor )) && continue
-        # Shorten this segment
-        local saved=$(( ${#part} - 2 ))
-        (( saved > 0 )) || continue
-        shorten+=($i)
-        (( path_len -= saved ))
-        (( path_len <= max_len )) && break
       done
     fi
 
-    # Build path
-    for ((i=1; i<=${#parts}; i++)); do
-      local part="${parts[i]}"
-      [[ -z "$part" ]] && continue
-
-      # Check if this segment should be shortened
-      local do_shorten=0
-      for s in "${shorten[@]}"; do
-        [[ $s -eq $i ]] && do_shorten=1 && break
+    local len=${#${(j:/:)parts[start,last]}} max=${POWERLEVEL9K_DIR_MAX_LENGTH:-80} saved
+    if (( len > max )); then
+      for ((i = start + 1; i < last; i++)); do
+        (( $+anchor[$i] )) && continue
+        saved=$(( ${#parts[i]} - 2 ))
+        (( saved > 0 )) || continue
+        shorten[$i]=1
+        (( (len -= saved) <= max )) && break
       done
+    fi
 
-      # Check if anchor
-      local is_anchor=0
-      for a in "${anchors[@]}"; do
-        [[ $a -eq $i ]] && is_anchor=1 && break
-      done
-
-      [[ -n "$result" ]] && result="${result}/"
-      if (( do_shorten )); then
-        result="${result}${part:0:2}"
-      elif (( is_anchor )) || [[ $i -eq $last_idx ]]; then
-        result="${result}%B${part}%b"
+    local result=
+    for ((i = start; i <= last; i++)); do
+      part=$parts[i]
+      [[ -n $part ]] || continue
+      if (( $+shorten[$i] )); then
+        part=${${part[1,2]}//\%/%%}
+      elif (( $+anchor[$i] || i == last )); then
+        part="%B${part//\%/%%}%b"
       else
-        result="${result}${part}"
+        part=${part//\%/%%}
       fi
+      result+=${result:+/}$part
     done
+    (( start == first )) && [[ $display_path == /* ]] && result=/$result
+    REPLY=$result
+  }
 
-    # Restore leading / for absolute paths
-    [[ "${display_path}" == /* ]] && result="/${result}"
-
-    p10k segment -f 4 -t "${result}"
+  # Rendered once per directory: the text only changes when $PWD does. A marker file
+  # created in the current directory (e.g. `git init`) shows up after the next cd.
+  typeset -g _my_wdir_pwd= _my_wdir_text=
+  function prompt_wdir() {
+    if [[ $PWD != "$_my_wdir_pwd" ]]; then
+      _my_wdir_render
+      _my_wdir_pwd=$PWD _my_wdir_text=$REPLY
+    fi
+    local text=$_my_wdir_text icon=
+    # POWERLEVEL9K_DIR_HYPERLINK: link to the real $PWD (OSC 8; Cmd-click in Ghostty).
+    if [[ $POWERLEVEL9K_DIR_HYPERLINK == true ]]; then
+      text=$'%{\e]8;;file://'${${PWD//\%/%%25}//'#'/%%23}$'\a%}'$text$'%{\e]8;;\a%}'
+    fi
+    # POWERLEVEL9K_DIR_SHOW_WRITABLE: lock icon when $PWD isn't writable (checked on
+    # every prompt, not cached).
+    [[ $POWERLEVEL9K_DIR_SHOW_WRITABLE != false && ! -w $PWD ]] && icon=LOCK_ICON
+    p10k segment -f 4 ${icon:+-ri} $icon -t "$text"
   }
 
   function instant_prompt_wdir() {
     prompt_wdir
   }
   # ============ END WORKTREE-AWARE DIRECTORY SEGMENT ============
+
+  # ============ OPENTOFU VERSION SEGMENT ============
+  # 'tofu_version': like the built-in terraform_version, which only knows `terraform`.
+  # No icon, matching terraform_version under this config's few-icons style.
+  # `tofu --version` takes ~200ms, so the result is cached on disk per resolved binary
+  # path; a `brew upgrade opentofu` changes that path and refreshes it.
+  function prompt_tofu_version() {
+    local bin=${commands[tofu]:A}
+    [[ -n $bin ]] || return
+    local cache=${XDG_CACHE_HOME:-$HOME/.cache}/p10k-tofu-version line=
+    [[ -r $cache ]] && line=$(<$cache)
+    if [[ ${line%% *} != "$bin" ]]; then
+      local v=${${${(f)"$(tofu --version 2>/dev/null)"}[1]}#OpenTofu v}
+      line="$bin $v"
+      [[ -d ${cache:h} ]] || mkdir -p ${cache:h}
+      print -r -- $line >| $cache
+    fi
+    local v=${line#* }
+    [[ -n $v ]] && p10k segment -f 4 -t "${v//\%/%%}"
+  }
+  # ============ END OPENTOFU VERSION SEGMENT ============
+
+  # ============ COMMAND-AWARE CLOUD SEGMENTS ============
+  # aws, azure, gcloud and google_app_cred are shown while typing a command that uses
+  # them (this replaces their SHOW_ON_COMMAND):
+  #   - their own CLI (aws/awless/cdk, az, gcloud/gcs/gsutil) always shows its cloud;
+  #   - terraform/tofu/terragrunt/pulumi show only the clouds whose providers the
+  #     configuration in $PWD uses (*.tf, *.tofu, terragrunt.hcl, .terraform.lock.hcl),
+  #     so nothing outside such a directory.
+  # The aws segment also follows the command line: `--profile X`, `--region Y`,
+  # `AWS_PROFILE=X …` and `AWS_REGION=Y …` replace the shell's profile and region, and an
+  # overridden profile gets its region from the AWS config file.
+
+  # Clouds used by the configuration in $PWD, rescanned on cd. A provider added to the
+  # current directory counts after the next cd.
+  typeset -gA _my_tf_uses=()
+  function _my_tf_scan() {
+    emulate -L zsh -o extended_glob
+    _my_tf_uses=()
+    local -a files=( .terraform.lock.hcl(N.) terragrunt.hcl(N.) *.(tf|tofu)(N.) )
+    (( $#files )) || return 0
+    local f text=
+    for f in $files; do text+=$(<$f); done
+    local q='"' ws='[[:space:]]##'
+    [[ $text == *(hashicorp/aws$q|provider${~ws}${q}aws$q)* ]] && _my_tf_uses[aws]=1
+    [[ $text == *(hashicorp/azure(rm|ad)$q|azure/azapi$q|provider${~ws}${q}az(urerm|uread|api)$q)* ]] && _my_tf_uses[azure]=1
+    [[ $text == *(hashicorp/google(-beta|)$q|provider${~ws}${q}google(-beta|)$q)* ]] && _my_tf_uses[google]=1
+    return 0
+  }
+  autoload -Uz add-zsh-hook
+  add-zsh-hook chpwd _my_tf_scan
+  _my_tf_scan
+
+  # Region of AWS profile $1 from the AWS config file, in REPLY.
+  function _my_aws_profile_region() {
+    emulate -L zsh -o extended_glob
+    local cfg=${AWS_CONFIG_FILE:-$HOME/.aws/config} line sect= want="profile $1"
+    [[ $1 == default ]] && want=default
+    REPLY=
+    [[ -r $cfg ]] || return 1
+    for line in "${(@f)$(<$cfg)}"; do
+      if [[ $line == [[:space:]]#\[*\]* ]]; then
+        sect=${${${line#*\[}%%\]*}//[[:space:]]##/ }
+        sect=${${sect# }% }
+      elif [[ $sect == "$want" && $line == [[:space:]]#region[[:space:]]#=* ]]; then
+        REPLY=${${line#*=}//[[:space:]]/}
+        return 0
+      fi
+    done
+    return 1
+  }
+
+  # 'my_aws': AWS profile and region, replacing the built-in aws segment, which only
+  # exists while an AWS_PROFILE-style variable is set. With none set it shows `default`,
+  # i.e. the [default] profile the CLI and providers fall back to, so moving another
+  # profile into [default] needs no shell change. The region comes from AWS_REGION /
+  # AWS_DEFAULT_REGION, else from the profile's entry in the AWS config file.
+  typeset -g _my_aws_profile= _my_aws_text= _my_aws_stamp=
+  function prompt_my_aws() {
+    emulate -L zsh
+    zmodload -F zsh/stat b:zstat 2>/dev/null
+    local p=${AWS_SSO_PROFILE:-${AWS_VAULT:-${AWSUME_PROFILE:-${AWS_PROFILE:-${AWS_DEFAULT_PROFILE:-default}}}}}
+    local cfg=${AWS_CONFIG_FILE:-$HOME/.aws/config} mtime=0
+    [[ -e $cfg ]] && zstat -A mtime +mtime -- $cfg 2>/dev/null
+    local stamp="$p|$mtime|${AWS_REGION:-$AWS_DEFAULT_REGION}"
+    if [[ $stamp != "$_my_aws_stamp" ]]; then
+      _my_aws_stamp=$stamp _my_aws_profile=$p
+      local r=${AWS_REGION:-$AWS_DEFAULT_REGION}
+      [[ -n $r ]] || { _my_aws_profile_region $p; r=$REPLY }
+      _my_aws_text="${p//\%/%%}${r:+ ${r//\%/%%}}"
+    fi
+    # -e: expanded at redraw, so a profile typed on the command line (_my_aws_cmd, set
+    # by p10k-on-post-widget) replaces it while typing.
+    p10k segment -f 3 -ri AWS_ICON -e -t '${_my_aws_cmd:-$_my_aws_text}'
+  }
+
+  typeset -g _my_cloud_state= _my_aws_cmd= _my_aws_key=
+  function p10k-on-pre-prompt() {
+    _my_cloud_state= _my_aws_cmd= _my_aws_key=
+    p10k display '*/(my_aws|azure|gcloud|google_app_cred)'=hide
+  }
+
+  function p10k-on-post-widget() {
+    emulate -L zsh -o extended_glob
+    local -A show
+    local cmd
+    for cmd in ${P9K_COMMANDS:t}; do
+      case $cmd in
+        aws|awless|cdk)     show[aws]=1 ;;
+        az)                 show[azure]=1 ;;
+        gcloud|gcs|gsutil)  show[gcloud]=1 ;;
+        terraform|tofu|terragrunt|pulumi)
+          (( $+_my_tf_uses[aws]    )) && show[aws]=1
+          (( $+_my_tf_uses[azure]  )) && show[azure]=1
+          (( $+_my_tf_uses[google] )) && show[gcloud]=1 show[google_app_cred]=1
+          ;;
+      esac
+    done
+
+    local profile= region=
+    if (( $+show[aws] )); then
+      local w prev=
+      for w in ${(Q)${(z):-$PREBUFFER$BUFFER}}; do
+        case $prev in
+          --profile) profile=$w ;;
+          --region)  region=$w ;;
+        esac
+        case $w in
+          --profile=*)                         profile=${w#*=} ;;
+          --region=*)                          region=${w#*=} ;;
+          AWS_PROFILE=*|AWS_DEFAULT_PROFILE=*) profile=${w#*=} ;;
+          AWS_REGION=*|AWS_DEFAULT_REGION=*)   region=${w#*=} ;;
+        esac
+        prev=$w
+      done
+    fi
+    if [[ "$profile|$region" != "$_my_aws_key" ]]; then
+      _my_aws_key="$profile|$region"
+      _my_aws_cmd=
+      if [[ -n $profile$region ]]; then
+        local p=${profile:-$_my_aws_profile} r=$region
+        if [[ -z $r ]]; then
+          r=${AWS_REGION:-$AWS_DEFAULT_REGION}
+          [[ -n $r ]] || { _my_aws_profile_region $p; r=$REPLY }
+        fi
+        _my_aws_cmd="${p//\%/%%}${r:+ ${r//\%/%%}}"
+      fi
+    fi
+
+    local state="${(j:,:)${(@ok)show}}|$_my_aws_cmd"
+    [[ $state == "$_my_cloud_state" ]] && return
+    _my_cloud_state=$state
+    local seg
+    local -a parts
+    for seg in aws azure gcloud google_app_cred; do
+      parts+=("*/${seg/#%aws/my_aws}=${${show[$seg]:+show}:-hide}")
+    done
+    p10k display $parts
+    p10k display -r
+  }
+  # ============ END COMMAND-AWARE CLOUD SEGMENTS ============
 
   # Unset all configuration options. This allows you to apply configuration changes without
   # restarting zsh. Edit ~/.p10k.zsh and type `source ~/.p10k.zsh`.
@@ -187,7 +335,6 @@
     vcs                     # git status
     # =========================[ Line #2 ]=========================
     newline                 # \n
-    aws
     prompt_char             # prompt symbol
   )
 
@@ -229,8 +376,9 @@
     haskell_stack           # haskell version from stack (https://haskellstack.org/)
     kubecontext             # current kubernetes context (https://kubernetes.io/)
     terraform               # terraform workspace (https://www.terraform.io)
-    terraform_version     # terraform version (https://www.terraform.io)
-    aws                     # aws profile (https://docs.aws.amazon.com/cli/latest/userguide/cli-configure-profiles.html)
+    terraform_version       # terraform version (https://www.terraform.io)
+    tofu_version            # opentofu version (custom, see top of file)
+    my_aws                  # aws profile and region (custom, see COMMAND-AWARE CLOUD SEGMENTS)
     aws_eb_env              # aws elastic beanstalk environment (https://aws.amazon.com/elasticbeanstalk/)
     azure                   # azure account name (https://docs.microsoft.com/en-us/cli/azure)
     gcloud                  # google cloud cli account and project (https://cloud.google.com/)
@@ -314,7 +462,7 @@
   # Ruler, a.k.a. the horizontal line before each prompt. If you set it to true, you'll
   # probably want to set POWERLEVEL9K_PROMPT_ADD_NEWLINE=false above and
   # POWERLEVEL9K_MULTILINE_FIRST_PROMPT_GAP_CHAR=' ' below.
-  typeset -g POWERLEVEL9K_SHOW_RULER=false
+  typeset -g POWERLEVEL9K_SHOW_RULER=true
   typeset -g POWERLEVEL9K_RULER_CHAR='─'        # reasonable alternative: '·'
   typeset -g POWERLEVEL9K_RULER_FOREGROUND=7
 
@@ -382,6 +530,7 @@
   typeset -g POWERLEVEL9K_DIR_ANCHOR_BOLD=true
   # Don't shorten directories that contain any of these files. They are anchors.
   local anchor_files=(
+    .bare
     .bzr
     .citc
     .git
@@ -436,7 +585,7 @@
   # opening a directory in the file manager simply by clicking the link.
   # Can also be handy when the directory is shortened, as it allows you to see
   # the full directory that was used in previous commands.
-  typeset -g POWERLEVEL9K_DIR_HYPERLINK=false  # Disabled for worktree path override
+  typeset -g POWERLEVEL9K_DIR_HYPERLINK=true
 
   # Enable special styling for non-writable and non-existent directories. See POWERLEVEL9K_LOCK_ICON
   # and POWERLEVEL9K_DIR_CLASSES below.
@@ -533,6 +682,7 @@
       local   modified='%3F'  # yellow foreground
       local  untracked='%4F'  # blue foreground
       local conflicted='%1F'  # red foreground
+      local       hash='%F{#585858}'  # gray foreground
     else
       # Styling for incomplete and stale Git status.
       local       meta='%f'  # default foreground
@@ -540,6 +690,7 @@
       local   modified='%f'  # default foreground
       local  untracked='%f'  # default foreground
       local conflicted='%f'  # default foreground
+      local       hash='%f'  # default foreground
     fi
 
     # Root of a bare+worktree repo (<repo>/.bare beside the worktrees): not a
@@ -574,10 +725,9 @@
       res+="${meta}#${clean}${tag//\%/%%}"
     fi
 
-    # Display the current Git commit if there is no branch and no tag.
-    # Tip: To always display the current Git commit, delete the next line.
-    # Always display the current Git commit.
-    res+=" %F{#585858}@${VCS_STATUS_COMMIT[1,8]}"
+    # Always display the current Git commit (none yet in a fresh repo). No leading
+    # space when there is no branch or tag, so a detached HEAD reads "on @1234abcd".
+    [[ -n $VCS_STATUS_COMMIT ]] && res+="${res:+ }${hash}@${VCS_STATUS_COMMIT[1,8]}"
 
     # Show tracking branch name if it differs from local branch.
     if [[ -n ${VCS_STATUS_REMOTE_BRANCH:#$VCS_STATUS_LOCAL_BRANCH} ]]; then
@@ -597,7 +747,7 @@
       (( VCS_STATUS_COMMITS_AHEAD  )) && res+="${clean}⇡${VCS_STATUS_COMMITS_AHEAD}"
     elif [[ -n $VCS_STATUS_REMOTE_BRANCH ]]; then
       # Tip: Uncomment the next line to display '=' if up to date with the remote.
-      # res+=" ${clean}="
+      res+=" ${clean}="
     fi
 
     # ⇠42 if behind the push remote.
@@ -693,7 +843,7 @@
 
   # Status when it's just an error code (e.g., '1'). No need to show it if prompt_char is enabled as
   # it will signify error by turning red.
-  typeset -g POWERLEVEL9K_STATUS_ERROR=false
+  typeset -g POWERLEVEL9K_STATUS_ERROR=true
   typeset -g POWERLEVEL9K_STATUS_ERROR_FOREGROUND=1
   typeset -g POWERLEVEL9K_STATUS_ERROR_VISUAL_IDENTIFIER_EXPANSION='✘'
 
@@ -726,7 +876,7 @@
 
   #######################[ background_jobs: presence of background jobs ]#######################
   # Don't show the number of background jobs.
-  typeset -g POWERLEVEL9K_BACKGROUND_JOBS_VERBOSE=false
+  typeset -g POWERLEVEL9K_BACKGROUND_JOBS_VERBOSE=true
   # Background jobs color.
   typeset -g POWERLEVEL9K_BACKGROUND_JOBS_FOREGROUND=1
   # Custom icon.
@@ -1518,13 +1668,17 @@
   # Terraform version color.
   typeset -g POWERLEVEL9K_TERRAFORM_VERSION_FOREGROUND=4
   # Custom icon.
-  # typeset -g POWERLEVEL9K_TERRAFORM_VERSION_VISUAL_IDENTIFIER_EXPANSION='⭐'
+  # No icon, matching tofu_version.
+  typeset -g POWERLEVEL9K_TERRAFORM_VERSION_VISUAL_IDENTIFIER_EXPANSION=
   typeset -g POWERLEVEL9K_TERRAFORM_VERSION_SHOW_ON_COMMAND='terraform'
+
+  # tofu_version (custom segment, top of file): same color, shown while typing tofu.
+  typeset -g POWERLEVEL9K_TOFU_VERSION_SHOW_ON_COMMAND='tofu'
 
   #[ aws: aws profile (https://docs.aws.amazon.com/cli/latest/userguide/cli-configure-profiles.html) ]#
   # Show aws only when the command you are typing invokes one of these tools.
   # Tip: Remove the next line to always show aws.
-  typeset -g POWERLEVEL9K_AWS_SHOW_ON_COMMAND='aws|awless|cdk|terraform|pulumi|terragrunt'
+  # Shown by p10k-on-post-widget at the top of this file instead of SHOW_ON_COMMAND.
 
   # POWERLEVEL9K_AWS_CLASSES is an array with even number of elements. The first element
   # in each pair defines a pattern against which the current AWS profile gets matched.
@@ -1560,7 +1714,7 @@
   #
   # - P9K_AWS_PROFILE  The name of the current AWS profile.
   # - P9K_AWS_REGION   The region associated with the current AWS profile.
-  typeset -g POWERLEVEL9K_AWS_CONTENT_EXPANSION='${P9K_AWS_PROFILE//\%/%%}${P9K_AWS_REGION:+ ${P9K_AWS_REGION//\%/%%}}'
+  # Unused: the built-in aws segment is replaced by my_aws (top of this file).
 
   #[ aws_eb_env: aws elastic beanstalk environment (https://aws.amazon.com/elasticbeanstalk/) ]#
   # AWS Elastic Beanstalk environment color.
@@ -1571,7 +1725,7 @@
   ##########[ azure: azure account name (https://docs.microsoft.com/en-us/cli/azure) ]##########
   # Show azure only when the command you are typing invokes one of these tools.
   # Tip: Remove the next line to always show azure.
-  typeset -g POWERLEVEL9K_AZURE_SHOW_ON_COMMAND='az|terraform|pulumi|terragrunt'
+  # Shown by p10k-on-post-widget at the top of this file instead of SHOW_ON_COMMAND.
 
   # POWERLEVEL9K_AZURE_CLASSES is an array with even number of elements. The first element
   # in each pair defines a pattern against which the current azure account name gets matched.
@@ -1609,7 +1763,7 @@
   ##########[ gcloud: google cloud account and project (https://cloud.google.com/) ]###########
   # Show gcloud only when the command you are typing invokes one of these tools.
   # Tip: Remove the next line to always show gcloud.
-  typeset -g POWERLEVEL9K_GCLOUD_SHOW_ON_COMMAND='gcloud|gcs|gsutil'
+  # Shown by p10k-on-post-widget at the top of this file instead of SHOW_ON_COMMAND.
   # Google cloud color.
   typeset -g POWERLEVEL9K_GCLOUD_FOREGROUND=4
 
@@ -1650,7 +1804,7 @@
   #[ google_app_cred: google application credentials (https://cloud.google.com/docs/authentication/production) ]#
   # Show google_app_cred only when the command you are typing invokes one of these tools.
   # Tip: Remove the next line to always show google_app_cred.
-  typeset -g POWERLEVEL9K_GOOGLE_APP_CRED_SHOW_ON_COMMAND='terraform|pulumi|terragrunt'
+  # Shown by p10k-on-post-widget at the top of this file instead of SHOW_ON_COMMAND.
 
   # Google application credentials classes for the purpose of using different colors, icons and
   # expansions with different credentials.
