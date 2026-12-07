@@ -169,7 +169,7 @@
 
   # ============ OPENTOFU VERSION SEGMENT ============
   # 'tofu_version': like the built-in terraform_version, which only knows `terraform`.
-  # No icon, matching terraform_version under this config's few-icons style.
+  # Same icon as terraform_version (nf-md-terraform); OpenTofu has no Nerd Font glyph.
   # `tofu --version` takes ~200ms, so the result is cached on disk per resolved binary
   # path; a `brew upgrade opentofu` changes that path and refreshes it.
   function prompt_tofu_version() {
@@ -187,7 +187,7 @@
       fi
     fi
     local v=${line#* }
-    [[ -n $v ]] && p10k segment -f 4 -t "${v//\%/%%}"
+    [[ -n $v ]] && p10k segment -f 4 -i $'\U000F1062' -t "${v//\%/%%}"
   }
   # ============ END OPENTOFU VERSION SEGMENT ============
 
@@ -1369,7 +1369,7 @@
   # $(nvm version current) == $(nvm version default).
   typeset -g POWERLEVEL9K_NVM_PROMPT_ALWAYS_SHOW=false
   # If set to false, hide node version if it's equal to "system".
-  typeset -g POWERLEVEL9K_NVM_SHOW_SYSTEM=true
+  typeset -g POWERLEVEL9K_NVM_SHOW_SYSTEM=false
   # Custom icon.
   # typeset -g POWERLEVEL9K_NVM_VISUAL_IDENTIFIER_EXPANSION='⭐'
 
@@ -1693,8 +1693,9 @@
   # Terraform version color.
   typeset -g POWERLEVEL9K_TERRAFORM_VERSION_FOREGROUND=4
   # Custom icon.
-  # No icon, matching tofu_version.
-  typeset -g POWERLEVEL9K_TERRAFORM_VERSION_VISUAL_IDENTIFIER_EXPANSION=
+  # Nerd Font terraform icon (nf-md-terraform), shared with tofu_version: infra-context
+  # segments (aws, azure, gcloud, kube, terraform/tofu) carry an icon, the rest are text.
+  typeset -g POWERLEVEL9K_TERRAFORM_VERSION_VISUAL_IDENTIFIER_EXPANSION=$'\U000F1062'
   typeset -g POWERLEVEL9K_TERRAFORM_VERSION_SHOW_ON_COMMAND='terraform'
 
   # tofu_version (custom segment, top of file): same color, shown while typing tofu.
