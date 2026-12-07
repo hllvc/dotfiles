@@ -746,8 +746,9 @@
       (( VCS_STATUS_COMMITS_AHEAD && !VCS_STATUS_COMMITS_BEHIND )) && res+=" "
       (( VCS_STATUS_COMMITS_AHEAD  )) && res+="${clean}⇡${VCS_STATUS_COMMITS_AHEAD}"
     elif [[ -n $VCS_STATUS_LOCAL_BRANCH && -z $VCS_STATUS_REMOTE_BRANCH ]]; then
-      # In sync shows nothing (no arrows); ⊘ flags a branch with no upstream (never pushed).
-      res+=" ${untracked}⊘"
+      # In sync shows nothing (no arrows); a red cloud-off (nf-md-cloud_off_outline, from
+      # Ghostty's built-in Nerd Font symbols) flags a branch with no upstream (never pushed).
+      res+=" ${conflicted}"$'\U000F0164'
     fi
 
     # ⇠42 if behind the push remote.
