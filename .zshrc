@@ -70,7 +70,7 @@ _load_scripts() { #{{{
 #}}}: _load_scripts
 #}}}: private init functions
 
-typeset -U fpath
+typeset -U fpath path PATH
 export ZSH_COMPDUMP="$HOME/.zcompdump"
 
 # Completion directories have to join fpath *before* zshinit, because oh-my-zsh
