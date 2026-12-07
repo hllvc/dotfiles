@@ -10,9 +10,17 @@ Tmux helper scripts.
 |--------|-------------|
 | `new-session.sh` | Creates a new tmux session with optional gbare repo setup and automatic window creation |
 | `move-window.sh` | Moves the current tmux window to another session selected via fzf |
-| `clean-sockets.sh` | Removes sockets picked in an fzf multi-select together with their tmux-resurrect backups; live servers are killed without saving and the current server is never listed. `prefix X` in tmux. Alias: `tclean` |
+| `clean-sockets.sh` | Removes sockets picked in an fzf multi-select together with their tmux-resurrect backups and pane env snapshots; live servers are killed without saving and the current server is never listed. `prefix X` in tmux. Alias: `tclean` |
 | `switch-socket.sh` | Moves this client to another live tmux server (socket), in the same window (`detach-client -E`). `prefix G`: fzf picker, most recently used first, with a window preview; also lists `/tmp` sockets (servers started without `TMUX_TMPDIR`). `prefix C-g`: straight back to the previous socket. History in `$XDG_STATE_HOME/tmux/socket-mru` |
 | `prune-review.sh` | Reviews stale sessions in an fzf multi-select and kills the ones you mark. `--has-stale` only reports whether any exist (the `prefix K` popup uses it). Alias: `tprune` |
 | `todo-popup.sh` | Opens the todo file of the pane's repo (nvim, lua/todo) in a popup; `q` or `M-t` closes it |
-| `replace-pane.sh` | Replaces the current pane with a fresh login shell in place, keeping cwd, title and exported env, and relaunching editors/claude. Alias: `treplace`; `prefix C-r` in tmux |
+| `replace-pane.sh` | Replaces the current pane with a fresh login shell in place, keeping cwd, title and exported env, and relaunching editors/claude. Alias: `treplace`; `prefix C-r` in tmux (asks first unless the pane runs zsh, nvim or claude) |
+| `claude-pane.sh` | Prints the relaunch command (`claude --resume <id>` / `cmcp ... -- --resume <id>`) for the live Claude session in a pane; exits 1 with no output when there is none. Used by `replace-pane.sh`, `mcp-resume.sh`, `resurrect-claude.sh` and the `prefix C-p` guard |
+| `mcp-resume.sh` | Restarts a pane's Claude session with MCP servers picked in fzf (`cmcp <picks> -- --resume <id>` via `replace-pane.sh`). `prefix C-p` in tmux, only in a Claude pane |
 | `resurrect-claude.sh` | tmux-resurrect post-save hook: rewrites saved `claude ...` pane commands (ps loses the quoting around `--settings` JSON) to the `claude --resume <id>` / `cmcp ... -- --resume <id>` relaunch from `claude-pane.sh` |
+
+## Other binds
+
+| Bind | Action |
+|------|--------|
+| `prefix e` | Menu of config files to edit in a popup nvim: `t` tmux.conf, `z` zshrc, `s` ssh config |

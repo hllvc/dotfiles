@@ -4,10 +4,14 @@
 dir=$(find ~/.repos -maxdepth 1 -mindepth 1 -type d | fzf --prompt="Working directory: ")
 [[ -z "$dir" ]] && exit 0
 
-# Prompt for session name
-printf "Session name: "
-read -r name
-[[ -z "$name" ]] && exit 0
+# Prompt for session name; ask again while it names an existing session
+while true; do
+  printf "Session name: "
+  read -r name
+  [[ -z "$name" ]] && exit 0
+  tmux has-session -t "=$name" 2>/dev/null || break
+  echo "session '$name' exists"
+done
 
 # Create session with window 0 "default"
 tmux new-session -d -s "$name" -c "$dir" -n "default"
