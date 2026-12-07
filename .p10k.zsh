@@ -34,10 +34,13 @@
   # the worktree directory itself is dropped, since vcs shows the branch that names it.
   # Handles <repo>/.bare (bare layout) and <repo>/.git (normal repo) common dirs; any
   # other gitdir falls back to the real $PWD.
+  # reply=(<worktree root> <repo root>) inside a linked worktree, else empty: a display
+  # path below <repo root> lives on disk below <worktree root>.
   function _my_wdir_display_path() {
     emulate -L zsh -o extended_glob
     local dir=$PWD git_link common
     REPLY=$PWD
+    reply=()
     while [[ $dir != / ]]; do
       if [[ -f $dir/.git ]]; then
         read -r git_link < $dir/.git
@@ -48,6 +51,7 @@
         common=${git_link%/worktrees/*}
         [[ $common == */(.bare|.git) ]] || return 1
         REPLY=${common:h}${PWD#${(b)dir}}
+        reply=($dir ${common:h})
         return 0
       fi
       [[ -d $dir/.git ]] && return 1
@@ -66,9 +70,9 @@
   # Outside a project, or with the project right below the start (~/proj), it is unchanged.
   function _my_wdir_render() {
     emulate -L zsh -o extended_glob
-    local display_path i part check_path=
+    local display_path i part check_path= real_path wtroot reporoot
     _my_wdir_display_path
-    display_path=$REPLY
+    display_path=$REPLY wtroot=$reply[1] reporoot=$reply[2]
     if [[ $display_path == "$HOME" || $display_path == "$HOME"/* ]]; then
       display_path="~${display_path#${(b)HOME}}"
     fi
@@ -86,7 +90,11 @@
         check_path+=/$part
       fi
       (( first )) || first=$i
-      marker=( $check_path/${~POWERLEVEL9K_SHORTEN_FOLDER_MARKER}(NY1) )
+      # Anchors are looked up on disk: map display folders below the repo root back
+      # into the worktree they came from.
+      real_path=$check_path
+      [[ -n $reporoot && $check_path == ${(b)reporoot}/* ]] && real_path=$wtroot${check_path#${(b)reporoot}}
+      marker=( $real_path/${~POWERLEVEL9K_SHORTEN_FOLDER_MARKER}(NY1) )
       (( $#marker )) && anchor[$i]=1
     done
     if (( ! first )); then
@@ -168,8 +176,11 @@
     if [[ ${line%% *} != "$bin" ]]; then
       local v=${${${(f)"$(tofu --version 2>/dev/null)"}[1]}#OpenTofu v}
       line="$bin $v"
-      [[ -d ${cache:h} ]] || mkdir -p ${cache:h}
-      print -r -- $line >| $cache
+      # Don't cache a failed parse; the next prompt retries.
+      if [[ -n $v ]]; then
+        [[ -d ${cache:h} ]] || mkdir -p ${cache:h}
+        print -r -- $line >| $cache
+      fi
     fi
     local v=${line#* }
     [[ -n $v ]] && p10k segment -f 4 -t "${v//\%/%%}"
@@ -250,9 +261,11 @@
     p10k segment -f 3 -ri AWS_ICON -e -t '${_my_aws_cmd:-$_my_aws_text}'
   }
 
-  typeset -g _my_cloud_state= _my_aws_cmd= _my_aws_key=
+  # '|' is the idle state and key (no cloud shown, no command-line override), which is
+  # what pre-prompt's hide-all leaves, so the first keystroke of a prompt doesn't redraw.
+  typeset -g _my_cloud_state='|' _my_aws_cmd= _my_aws_key='|'
   function p10k-on-pre-prompt() {
-    _my_cloud_state= _my_aws_cmd= _my_aws_key=
+    _my_cloud_state='|' _my_aws_cmd= _my_aws_key='|'
     p10k display '*/(my_aws|azure|gcloud|google_app_cred)'=hide
   }
 
@@ -312,6 +325,8 @@
       parts+=("*/${seg/#%aws/my_aws}=${${show[$seg]:+show}:-hide}")
     done
     p10k display $parts
+    # Not redundant: `p10k display` only redraws when a segment's show/hide flips, and a
+    # change to _my_aws_cmd alone (aws already shown) must still redraw its -e text.
     p10k display -r
   }
   # ============ END COMMAND-AWARE CLOUD SEGMENTS ============
