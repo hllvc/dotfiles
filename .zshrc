@@ -26,11 +26,11 @@ _load_functions() { #{{{
   fi
 
     for script in "${scriptsList[@]}"; do
-      local script_name="$(basename "$script" .sh)"
+      local script_name="${script:t:r}"
 
       "$script_name"() {
         local script_directory_path="${SCRIPTS_DIRECTORY:-"$HOME/.shell/scripts"}"
-        local script_file_name="$(basename "$0").sh"
+        local script_file_name="${0:t}.sh"
         local script_path="${script_directory_path}/functions/${script_file_name}"
 
         # Keep declaration and assignment apart: `local x=$(...)` masks the exit code.
@@ -63,7 +63,7 @@ _load_scripts() { #{{{
   fi
 
   for script in "${scriptsList[@]}"; do
-    local aliasName="$(basename "$script" .sh)"
+    local aliasName="${script:t:r}"
     alias "$aliasName"="$script"
   done
 }
@@ -113,18 +113,16 @@ _cached_completion() {
   source "$cache"
 }
 _cached_completion op "$commands[op]" op completion zsh
-# kubectl lives outside Homebrew, so nothing drops a _kubectl into
-# site-functions. `k` completes through the alias.
-_cached_completion kubectl "$commands[kubectl]" kubectl completion zsh
 # /usr/local/bin/tailscale is a two-line wrapper that never changes, so watch
 # the app's binary instead.
 _cached_completion tailscale /Applications/Tailscale.app/Contents/MacOS/Tailscale tailscale completion zsh
 unfunction _cached_completion
 
 # zsh completion directories are set above, before zshinit runs compinit.
-# After installing something that ships completions, `rm -f ~/.zcompdump*` once:
-# oh-my-zsh reuses a fresh dump with `compinit -C`, which skips the scan for new
-# completion functions entirely.
+# oh-my-zsh runs a full `compinit -u` (no -C), which rebuilds the dump whenever
+# the number of completion files changes, and oh-my-zsh itself drops the dump
+# when fpath changes. So new completions are picked up on their own; only a file
+# replaced in place (same name, same count) needs a one-off `rm -f ~/.zcompdump*`.
 
 # gcloud completion. Homebrew's site-functions copy has no #compdef header, so
 # compinit never registers it; the SDK's own script wires it up via bashcompinit.

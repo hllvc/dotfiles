@@ -1,7 +1,4 @@
-typeset -A ZSH_HIGHLIGHT_PATTERNS
 ZSH_THEME="powerlevel10k/powerlevel10k"
-ZSH_HIGHLIGHT_HIGHLIGHTERS=(main brackets pattern cursor root line)
-ZSH_HIGHLIGHT_PATTERNS=('rm -rf *' 'fg=white,bold,bg=red')
 
 DISABLE_AUTO_UPDATE="true"
 DISABLE_MAGIC_FUNCTIONS="true"

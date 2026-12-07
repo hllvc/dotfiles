@@ -16,7 +16,7 @@ Shell configuration files sourced by `.zshrc`.
 
 ## Completions
 
-Zsh completion functions in [`completions/`](completions/), put first on `fpath` by `.zshrc` so they override same-command completers from Homebrew or zsh (run `rm -f ~/.zcompdump*` once after adding a file so compinit picks it up).
+Zsh completion functions in [`completions/`](completions/), put first on `fpath` by `.zshrc` so they override same-command completers from Homebrew or zsh (compinit picks up an added file on its own; run `rm -f ~/.zcompdump*` only after replacing an existing one in place).
 
 | File | Description |
 |------|-------------|

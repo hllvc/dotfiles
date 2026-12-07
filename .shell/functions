@@ -16,11 +16,6 @@ mvg() {
   fi
 }
 
-take() {
-  mkdir -p $1
-  cd $1
-}
-
 bup() {
   if [[ -d $1 ]]; then
     sudo cp -r $1 $1.old
@@ -43,8 +38,8 @@ bup() {
 res() {
   arr=( $(awk '{last=split($0, a, "."); for (i in a) if ( i != last ) print i"%"a[i]}' <<< $1 | sort | sed 's/[0-9]%//') )
   newname=$(echo $arr | sed 's/ /./g')
+  echo "Copied: $1 -> $newname"
   if [[ -d $1 ]]; then
-    echo "Deleted:"
     sudo cp -r $1 $newname
   else
     sudo cp $1 $newname
@@ -53,6 +48,7 @@ res() {
   read choice
   [[ $choice == "" ]] && choice="y"
   if [[ $choice == "y" ]] || [[ $choice == "Y" ]]; then
+    echo "Deleted:"
     if [[ -d $1 ]]; then
       sudo rm -rfv $1
     else
@@ -66,7 +62,6 @@ res() {
 #{{{ editor
 
 vi() {
-  echo $PWD > ~/.curr
   if [[ -d "$1" ]]; then
     cd "$1"; nvim .
   else
@@ -79,7 +74,7 @@ vi() {
 #{{{ clipboard operations
 
 copy() {
-  mkdir /tmp/copy
+  mkdir -p /tmp/copy
   for item in $@; do
     if [[ -d $item ]]; then
       cp -rv $item /tmp/copy/
@@ -90,19 +85,18 @@ copy() {
 }
 
 cpaste() {
+  # (D) takes dotfiles too, (N) leaves the list empty instead of erroring.
+  local items=( /tmp/copy/*(DN) )
+  if (( ! $#items )); then
+    echo "Nothing copied!"
+    return 1
+  fi
   if [[ -z $@ ]]; then
-    mv -v /tmp/copy/.* .
-    mv -v /tmp/copy/* .
+    mv -v $items .
   else
-    if [[ $# > 1 ]]; then
-      for dest in $@; do
-        cp -rv /tmp/copy/* $dest
-        cp -rv /tmp/copy/.* $dest
-      done
-    else
-      cp -rv /tmp/copy/.* $1
-      cp -rv /tmp/copy/* $1
-    fi
+    for dest in $@; do
+      cp -rv $items $dest
+    done
   fi
 }
 

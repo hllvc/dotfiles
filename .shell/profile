@@ -1,7 +1,7 @@
 ## general
 export GOPATH="$HOME/go"
 
-export PATH="$HOME/.local/bin:${KREW_ROOT:-$HOME/.krew}/bin:$GOPATH/bin:$HOME/.jenv/bin:$HOME/.local/share/gem/ruby/3.0.0/bin:$HOME/.cargo/bin:$PATH"
+export PATH="$HOME/.local/bin:$GOPATH/bin:$HOME/.cargo/bin:$PATH"
 
 ## jira cli
 # export JIRA_API_TOKEN="op://"
@@ -25,8 +25,6 @@ export EDITOR='nvim'
 export KEYTIMEOUT=1
 
 export NVM_DIR="$HOME/.nvm"
-
-export BAT_THEME="gruvbox-dark"
 
 export HOMEBREW_NO_AUTO_UPDATE=1
 export SCRIPTS_DIRECTORY="$HOME/.shell/scripts"

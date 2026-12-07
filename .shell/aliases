@@ -2,10 +2,8 @@ MY_GIT_DIR="$HOME/.repos"
 
 # personal directories
 alias gp='cd $MY_GIT_DIR/private'
-alias gd="$GOPATH/src/github.com/hllvc"
 
 # work directories
-alias sat="cd $MY_GIT_DIR/satlantis"
 alias sg="cd $MY_GIT_DIR/stackguardian"
 
 # zsh aliases
@@ -47,15 +45,11 @@ alias gpr='git pull --rebase origin $(git branch --show-current)'
 alias gprd='git pull --rebase origin develop'
 alias gprm='git pull --rebase origin $(gh repo view --json defaultBranchRef --jq .defaultBranchRef.name)'
 
-alias raycast='cd $MY_GIT_DIR/raycast'
 alias doc='cd ~/Documents'
 alias pic='cd ~/Pictures'
 alias dw='cd ~/Downloads'
 # alias th='cd ~/.themes'
 alias ..='cd ..'
-alias ...='cd ../..'
-alias ....='cd ../../..'
-alias .....='cd ../../../..'
 
 # directory aliases
 alias rmd='rm -rfv'
