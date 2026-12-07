@@ -9,7 +9,7 @@ Scripts that `.zshrc` does not alias or source (only executables directly in [`s
 | Script | Description |
 |--------|-------------|
 | `git-askpass.sh` | Git credential helper for HTTPS remotes: answers the username prompt with `x-access-token` and the password prompt with the StackGuardian token read from 1Password (`op read`). **In use**: `.shell/profile` exports `GIT_ASKPASS` pointing at this path, so moving it breaks HTTPS git auth |
-| `mason-link.sh` | Symlinks every Neovim Mason binary into `~/.local/bin/` (run by hand; see the root README) |
+| `mason-link.sh` | Symlinks every Neovim Mason binary into `~/.local/bin/`, skipping names Homebrew already provides in `/opt/homebrew/bin` (and removing an existing Mason link for those) (run by hand; see the root README) |
 
 ## Archived
 

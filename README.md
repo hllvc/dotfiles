@@ -290,7 +290,7 @@ After that commit the filter compares against the new `HEAD`, so the new default
 
 The LSP plugins reuse Neovim's Mason-managed binaries.
 Mason installs to `~/.local/share/nvim/mason/bin/`, which isn't in PATH by default.
-`mason-link.sh` symlinks all Mason binaries into `~/.local/bin/`:
+`mason-link.sh` symlinks all Mason binaries into `~/.local/bin/`, except names Homebrew already provides (it removes an existing Mason link for those):
 
 ```bash
 ~/.shell/scripts/unloaded/mason-link.sh
