@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 #
 # Pick tmux sockets in an fzf multi-select and remove them together with their
-# tmux-resurrect backups (per-socket dirs, since @continuum-multiple-sockets 'on').
+# tmux-resurrect backups (per-socket dirs, since @continuum-multiple-sockets 'on')
+# and their pane env snapshots.
 # A live server on a picked socket is killed first, without saving. The server
 # this runs from is never offered. Bound to prefix+X via display-popup, and
 # runnable directly (the `tclean` alias) in any terminal.
@@ -9,6 +10,7 @@ set -uo pipefail
 
 sock_dir="${TMUX_TMPDIR:-$HOME/.tmux/sockets}/tmux-$(id -u)"
 res_dir="${XDG_DATA_HOME:-$HOME/.local/share}/tmux/resurrect"
+env_dir="${TMUX_PANE_ENV_DIR:-$HOME/.tmux/pane-env}"
 current=""
 [[ -n "${TMUX:-}" && "$(dirname "${TMUX%%,*}")" == "$sock_dir" ]] && current=$(basename "${TMUX%%,*}")
 
@@ -60,6 +62,8 @@ while read -r n state _; do
   [[ "$state" == LIVE ]] && tmux -S "$sock_dir/$n" kill-server 2>/dev/null
   rm -f "$sock_dir/$n"
   rm -rf "${res_dir:?}/$n"
+  # pane env snapshots (.shell/tmux-pane-env) are keyed <socket>-<pane>.env
+  rm -f "$env_dir/$n-"*.env
   echo "removed $n"
 done <<< "$picked"
 _pause
