@@ -118,6 +118,12 @@ _cached_completion op "$commands[op]" op completion zsh
 _cached_completion tailscale /Applications/Tailscale.app/Contents/MacOS/Tailscale tailscale completion zsh
 unfunction _cached_completion
 
+# Completion menus: matches grouped under a yellow header per kind (command, alias,
+# file, ...), red note when nothing matches. File colors come from oh-my-zsh already.
+zstyle ':completion:*' group-name ''
+zstyle ':completion:*:descriptions' format '%F{yellow}-- %d --%f'
+zstyle ':completion:*:warnings' format '%F{red}-- no matches --%f'
+
 # zsh completion directories are set above, before zshinit runs compinit.
 # oh-my-zsh runs a full `compinit -u` (no -C), which rebuilds the dump whenever
 # the number of completion files changes, and oh-my-zsh itself drops the dump
