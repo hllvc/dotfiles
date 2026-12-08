@@ -18,9 +18,11 @@ Tmux helper scripts.
 | `claude-pane.sh` | Prints the relaunch command (`claude --resume <id>` / `cmcp ... -- --resume <id>`) for the live Claude session in a pane; exits 1 with no output when there is none. Used by `replace-pane.sh`, `mcp-resume.sh`, `resurrect-claude.sh` and the `prefix C-p` guard |
 | `mcp-resume.sh` | Restarts a pane's Claude session with MCP servers picked in fzf (`cmcp <picks> -- --resume <id>` via `replace-pane.sh`). `prefix C-p` in tmux, only in a Claude pane |
 | `resurrect-claude.sh` | tmux-resurrect post-save hook: rewrites saved `claude ...` pane commands (ps loses the quoting around `--settings` JSON) to the `claude --resume <id>` / `cmcp ... -- --resume <id>` relaunch from `claude-pane.sh` |
+| `keys-help.sh` | Searchable list of prefix keys that have a note (`bind -N`), ours (notes starting with ★) first, then tmux's defaults; Enter closes the popup and presses that key on the client. `--list` prints the list. `prefix ?` in tmux (replaces the default `list-keys`) |
 
 ## Other binds
 
 | Bind | Action |
 |------|--------|
+| `prefix ?` | Key help popup (`keys-help.sh`): fzf over prefix keys with notes, Enter runs the key |
 | `prefix e` | Menu of config files to edit in a popup nvim: `t` tmux.conf, `z` zshrc, `s` ssh config |
