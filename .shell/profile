@@ -18,6 +18,9 @@ setopt hist_ignore_all_dups hist_reduce_blanks hist_find_no_dups
 # other
 export FZF_DEFAULT_OPTS='--bind=ctrl-l:select,ctrl-h:deselect,ctrl-n:clear-query,ctrl-u:preview-up,ctrl-d:preview-down --bind="ctrl-space:transform([ \$FZF_SELECT_COUNT -ge \$FZF_MATCH_COUNT ] && echo deselect-all || echo select-all)"'
 
+# Ctrl-T: files and dirs via fd (respects .gitignore, shows dotfiles, skips .git)
+export FZF_CTRL_T_COMMAND='fd --hidden --exclude .git'
+
 export LANG=en_US.UTF-8
 export EDITOR='nvim'
 
