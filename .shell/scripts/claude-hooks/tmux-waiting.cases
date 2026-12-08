@@ -1,0 +1,182 @@
+# Scenarios for tmux-waiting.sh; run tmux-waiting.test.sh. Each line is one of:
+#   session                     a fresh throwaway server: window 0 (pane a),
+#                               window 1 (panes b, c), window 2 (pane d)
+#   <mode> <pane> [mate]        the hook (busy, resume, wait, clear) in that pane,
+#                               as the main session, or as a teammate (no
+#                               sessions/<pid>.json) with mate
+#   sweep [pane]                the sweep the tmux hooks run, skipping that pane
+#   kill <pane>                 kill-pane (no tmux hooks loaded: sweep is separate)
+#   interval <n>                set status-interval by hand
+#   want :: <states> <interval>  each window's @cc_state ("-" when unset), comma
+#                               separated from window 0; status-interval
+#                               (15 = tmux default, i.e. unset)
+#
+# One session's turn: busy, a permission prompt, resumed, done, ended
+session
+want :: -,-,- 15
+busy a
+want :: busy,-,- 1
+wait a
+want :: wait,-,- 1
+resume a
+want :: busy,-,- 1
+resume a
+want :: busy,-,- 1
+wait a
+want :: wait,-,- 1
+busy a
+want :: busy,-,- 1
+clear a
+want :: -,-,- 15
+# resume and clear on an unmarked pane change nothing, not even a hand-set interval
+session
+interval 1
+resume a
+clear a
+want :: -,-,- 1
+# Wait straight from nothing (a Notification before any prompt)
+session
+wait d
+want :: -,-,wait 1
+clear d
+want :: -,-,- 15
+# Clearing one window keeps the interval while another has a state
+session
+busy a
+wait d
+want :: busy,-,wait 1
+clear a
+want :: -,-,wait 1
+clear d
+want :: -,-,- 15
+# A teammate never sets, and its hooks in a split leave the lead's state alone
+session
+busy b mate
+wait b mate
+want :: -,-,- 15
+wait b
+busy c mate
+wait c mate
+resume c mate
+clear c mate
+want :: -,wait,- 1
+clear b
+want :: -,-,- 15
+# Two marked panes in one window: wait wins over busy
+session
+busy b
+wait c
+want :: -,wait,- 1
+clear c
+want :: -,busy,- 1
+wait b
+busy c
+want :: -,wait,- 1
+resume b
+want :: -,busy,- 1
+clear b
+clear c
+want :: -,-,- 15
+# A marked pane killed without SessionEnd: the sweep drops its state
+session
+wait b
+busy d
+kill b
+want :: -,wait,busy 1
+sweep
+want :: -,-,busy 1
+kill d
+sweep
+want :: -,- 15
+# pane-exited runs while the pane is still listed: the sweep skips it by id
+session
+wait b
+sweep b
+want :: -,-,- 15
+# Sweep with nothing marked, or a pane other than the marked one
+session
+sweep
+want :: -,-,- 15
+busy a
+sweep d
+want :: busy,-,- 1
+# Flash ticker (these sessions run it with FLASH_SECS 30, TICK 0.05 unless
+# "flash <secs> <tick>" says otherwise):
+#   ticker <pane> :: running|same|none   the ticker of that pane's window is
+#                               alive (recorded) | the recorded one | gone with
+#                               @cc_flash and @cc_flash_pid unset
+#   toggles <pane>              @cc_flash takes both 1 and 0 within ~0.6 s
+#   exited                      the recorded ticker's process has ended
+#   single <pane>               exactly one ticker process for that window
+#   pause <secs>
+# Entering wait starts one ticker; it toggles; leaving wait stops it at once
+session
+busy a
+ticker a :: none
+wait a
+ticker a :: running
+toggles a
+busy a
+ticker a :: none
+want :: busy,-,- 1
+# Already waiting: no second ticker, the same one keeps running
+session
+wait b
+ticker b :: running
+wait b
+wait c
+ticker c :: same
+# Leaving and re-entering wait within a tick: one ticker, still flashing
+session
+wait a
+ticker a :: running
+resume a
+wait a
+ticker a :: running
+single a
+toggles a
+resume a
+pause 0.03
+wait a
+ticker a :: running
+single a
+toggles a
+# A Notification after the flash ended: still waiting, no new flash
+session
+flash 1 0.05
+wait a
+ticker a :: running
+pause 1.5
+ticker a :: none
+want :: wait,-,- 1
+wait a
+pause 0.3
+ticker a :: none
+# After its time is up the ticker stops by itself; a new wait flashes again
+session
+flash 1 0.05
+wait d
+ticker d :: running
+pause 1.5
+ticker d :: none
+busy d
+wait d
+ticker d :: running
+# SessionEnd, and the window closing, stop it too
+session
+wait a
+ticker a :: running
+clear a
+ticker a :: none
+wait b
+ticker b :: running
+kill c
+kill b
+exited
+sweep
+want :: -,- 15
+# A teammate's wait starts nothing
+session
+wait a mate
+pause 0.3
+ticker a :: none

@@ -12,7 +12,8 @@
 # that can't run fails; a failure needs a positive witness, mere absence of
 # evidence is pending.
 #
-# - Hook suites: teammate-sweep, context-meter and aws-profile-guard .test.sh
+# - Hook suites: teammate-sweep, context-meter, aws-profile-guard and
+#   tmux-waiting (needs tmux; throwaway servers only) .test.sh
 #   pass under `bash` (PATH) and /bin/bash (3.2, what a session without
 #   Homebrew in PATH runs the hooks with), each run under /usr/bin/timeout -k 5
 #   60 (it kills the whole process group). VERIFY_SUITES=0 skips them all.
@@ -56,7 +57,7 @@ fi
 root="${CLAUDE_CONFIG_DIR:-$HOME/.claude}"
 seen="${XDG_STATE_HOME:-$HOME/.local/state}/claude/teammate-sweep-seen/$v"
 hooks=.shell/scripts/claude-hooks
-suites=(teammate-sweep context-meter aws-profile-guard)
+suites=(teammate-sweep context-meter aws-profile-guard tmux-waiting)
 
 fails=() pends=() notes=()
 fail() { fails+=("$1"); shift; for d in "$@"; do notes+=("  $d"); done; }
