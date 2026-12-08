@@ -31,8 +31,10 @@
 #   tmux call unless the pane is waiting.
 # - Recount (after every change, and sweep): one list-panes over the server sets
 #   each window's @cc_state from its panes, and status-interval to 1 (for the
-#   busy blink) while any pane is marked, unset once none is. sweep [pane-id]
-#   skips that pane (pane-exited runs while it is still listed).
+#   busy blink) while any pane is marked or runs a job (@cmd_state job, see
+#   .tmux.conf: its ':' blinks too), unset once none does.
+#   sweep [pane-id] skips that pane (pane-exited runs while it is still listed).
+#   .tmux.conf calls sweep 5 s into a command, cmd-watch.sh after it finishes.
 # - Flash: when a window's @cc_state turns wait (not when it already was), a
 #   ticker starts through `tmux run-shell -b`, so it belongs to the tmux server,
 #   not to Claude's hook, and the hook returns at once. It toggles window option
@@ -67,18 +69,19 @@ flash_start() { # <window id>
 }
 
 # Set every window's @cc_state from its panes; status-interval 1 while any pane
-# is marked, unset when none is.
+# is marked or runs a job, unset when none does.
 recount() { # [pane id to ignore]
-  local skip="${1:-}" rows w p mark flag want any="" busy=" " wait=" " seen=" "
-  rows="$(tmux list-panes -a -F '#{window_id}:#{pane_id}:#{@cc_state_pane}:#{@cc_state}')" || return
-  while IFS=: read -r w p mark flag; do
+  local skip="${1:-}" rows w p mark flag kind want any="" busy=" " wait=" " seen=" "
+  rows="$(tmux list-panes -a -F '#{window_id}:#{pane_id}:#{@cc_state_pane}:#{@cc_state}:#{E:@cmd_state}')" || return
+  while IFS=: read -r w p mark flag kind; do
     [[ "$p" == "$skip" ]] && continue
+    [[ "$kind" == job ]] && any=1
     case "$mark" in
       wait) wait+="$w " any=1 ;;
       busy) busy+="$w " any=1 ;;
     esac
   done <<<"$rows"
-  while IFS=: read -r w p mark flag; do
+  while IFS=: read -r w p mark flag kind; do
     [[ "$seen" == *" $w "* ]] && continue
     seen+="$w "
     want=""

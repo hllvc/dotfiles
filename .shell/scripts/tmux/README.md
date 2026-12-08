@@ -21,6 +21,7 @@ Tmux helper scripts.
 | `keys-help.sh` | Searchable list of prefix keys that have a note (`bind -N`), ours (notes starting with ★) first, then tmux's defaults; Enter closes the popup and presses that key on the client. `--list` prints the list. `prefix ?` in tmux (replaces the default `list-keys`) |
 | `plugin-key-notes.sh` | Run by `.tmux.conf` after tpm: re-binds each plugin key (extrakto `a`, fzf-url `u`, resurrect `S`, tpm `I`/`U`/`M-u`) with the command the plugin itself just bound plus a ★ note, so `prefix ?` lists them. A key no plugin bound shows a status-line warning |
 | `suspend-keys.sh` | Run by `.tmux.conf` after tpm: moves tmux-suspend from F2 to `prefix C-b`, reusing the plugin's own commands. While suspended, `C-f C-b` resumes and `C-f C-f` sends `C-f` to the nested tmux |
+| `cmd-watch.sh` | `pane-command-finished` hook (OSC 133, no shell hook): a command still running 5 s in is classified by process name (`@cmd_session_re` / `@cmd_server_re` in `.tmux.conf`); a job that ran ≥ 30 s or a server that exited non-zero, in a window no attached client shows, leaves `@cmd_result` ok/fail (green/red number until visited) and rings the bell 3× on every client; then recounts status-interval through `tmux-waiting.sh`. Tests: `cmd-watch.test.sh` |
 
 ## Other binds
 
