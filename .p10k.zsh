@@ -247,10 +247,22 @@
   # profile into [default] needs no shell change. The region comes from AWS_REGION /
   # AWS_DEFAULT_REGION, else from the profile's entry in the AWS config file.
   typeset -g _my_aws_profile= _my_aws_text= _my_aws_stamp=
+  # Guarded AWS profiles, the same rule as .shell/scripts/claude-hooks/aws-profile-guard.sh:
+  # sg-prod, sg-root and their sg-prod-*/sg-root-* variants, except the read-only *-ro.
+  # REPLY: prompt style for profile $1 (bold red when guarded, else empty = segment yellow).
+  function _my_aws_style() {
+    [[ $1 == sg-(prod|root)(|-*) && $1 != *-ro ]] && REPLY='%B%F{1}' || REPLY=
+  }
+  # Profile the shell is pointed at (exported), as the CLI resolves it.
+  function _my_aws_exported() {
+    REPLY=${AWS_SSO_PROFILE:-${AWS_VAULT:-${AWSUME_PROFILE:-${AWS_PROFILE:-${AWS_DEFAULT_PROFILE:-default}}}}}
+  }
+  typeset -g _my_aws_env_style= _my_aws_style_now=
+
   function prompt_my_aws() {
     emulate -L zsh
     zmodload -F zsh/stat b:zstat 2>/dev/null
-    local p=${AWS_SSO_PROFILE:-${AWS_VAULT:-${AWSUME_PROFILE:-${AWS_PROFILE:-${AWS_DEFAULT_PROFILE:-default}}}}}
+    local p; _my_aws_exported; p=$REPLY
     local cfg=${AWS_CONFIG_FILE:-$HOME/.aws/config} mtime=0
     [[ -e $cfg ]] && zstat -A mtime +mtime -- $cfg 2>/dev/null
     local stamp="$p|$mtime|${AWS_REGION:-$AWS_DEFAULT_REGION}"
@@ -262,15 +274,28 @@
     fi
     # -e: expanded at redraw, so a profile typed on the command line (_my_aws_cmd, set
     # by p10k-on-post-widget) replaces it while typing.
-    p10k segment -f 3 -ri AWS_ICON -e -t '${_my_aws_cmd:-$_my_aws_text}'
+    _my_aws_style $p; _my_aws_env_style=$REPLY _my_aws_style_now=$REPLY
+    # Icon and text in -t (expanded at redraw) so both turn bold red while the profile
+    # in effect is guarded: the typed one (p10k-on-post-widget updates
+    # _my_aws_style_now) or else the exported one.
+    p10k segment -f 3 -e -t '${_my_aws_style_now}'$'\uF270'' ${_my_aws_cmd:-$_my_aws_text}'
   }
 
   # '|' is the idle state and key (no cloud shown, no command-line override), which is
   # what pre-prompt's hide-all leaves, so the first keystroke of a prompt doesn't redraw.
   typeset -g _my_cloud_state='|' _my_aws_cmd= _my_aws_key='|'
+  # Armed: an exported guarded profile shows my_aws on every prompt, not only while
+  # typing an AWS command.
+  function _my_aws_armed() {
+    _my_aws_exported; _my_aws_style $REPLY; [[ -n $REPLY ]]
+  }
   function p10k-on-pre-prompt() {
     _my_cloud_state='|' _my_aws_cmd= _my_aws_key='|'
     p10k display '*/(my_aws|azure|gcloud|google_app_cred)'=hide
+    if _my_aws_armed; then
+      _my_cloud_state='aws|'
+      p10k display '*/my_aws'=show
+    fi
   }
 
   function p10k-on-post-widget() {
@@ -289,6 +314,8 @@
           ;;
       esac
     done
+
+    _my_aws_armed && show[aws]=1
 
     local profile= region=
     if (( $+show[aws] )); then
@@ -317,6 +344,9 @@
           [[ -n $r ]] || { _my_aws_profile_region $p; r=$REPLY }
         fi
         _my_aws_cmd="${p//\%/%%}${r:+ ${r//\%/%%}}"
+        _my_aws_style $p; _my_aws_style_now=$REPLY
+      else
+        _my_aws_style_now=$_my_aws_env_style
       fi
     fi
 
