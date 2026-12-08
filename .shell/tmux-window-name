@@ -1,0 +1,63 @@
+# shellcheck shell=bash
+#
+# Window names follow sw: inside a linked worktree of a bare+worktree repo
+# (<repo>/.bare plus one directory per branch), the tmux window becomes
+# <repo>:<branch> — but only a window already named exactly <repo> or <repo>:…
+# A window named for its purpose (claude, nvim, …) is never touched, so naming
+# a window after the repo once is the opt-in.
+#
+# Runs on chpwd and once at shell start. Pure zsh up to the decision: the
+# worktree is found the way .p10k.zsh's _my_wdir_display_path does it (.git
+# file → gitdir → /worktrees/ → common dir .bare), the branch is read from the
+# worktree's HEAD file. tmux is called only when the name this shell would set
+# changed since it last set one, and then once: the "is the window still named
+# after the repo" check runs inside the server (if -F), so there is no read
+# round trip. Outside such repos, and on any cd within the same worktree, no
+# tmux call at all.
+#
+# The last name set is per shell: a pane moved to another window, or a window
+# renamed by another pane, is picked up again on the next worktree change.
+
+typeset -g _TMUX_WNAME_LAST=
+
+_tmux_wname_chpwd() {
+  emulate -L zsh -o extended_glob
+  local dir=$PWD link common head repo name fmt q
+  while [[ $dir != / ]]; do
+    if [[ -f $dir/.git ]]; then
+      read -r link < $dir/.git || return 0
+      link=${link#gitdir: }
+      [[ $link == /* ]] || link=$dir/$link
+      link=${link:A}
+      [[ $link == */worktrees/[^/]## ]] || return 0
+      common=${link%/worktrees/*}
+      [[ $common == */.bare ]] || return 0
+      read -r head < $link/HEAD || return 0
+      repo=${common:h:t}
+      # Detached HEAD: the short sha, like git's own prompt helpers.
+      if [[ $head == 'ref: refs/heads/'* ]]; then
+        name=$repo:${head#ref: refs/heads/}
+      else
+        name=$repo:${head[1,7]}
+      fi
+      [[ $name == $_TMUX_WNAME_LAST ]] && return 0
+      _TMUX_WNAME_LAST=$name
+      # Format-escape (# , }) for the condition, then quote for tmux's command
+      # parser; rename-window expands formats in its argument, hence ## there.
+      fmt=${${${repo//\#/##}//,/#,}//\}/#\}}
+      q=${${name//\#/##}//\'/\'\\\'\'}
+      tmux if -F -t "$TMUX_PANE" \
+        "#{||:#{==:#{window_name},$fmt},#{==:#{=$(( $#repo + 1 )):window_name},$fmt:}}" \
+        "rename-window -t '$TMUX_PANE' -- '$q'" 2>/dev/null
+      return 0
+    fi
+    [[ -d $dir/.git ]] && return 0
+    dir=${dir:h}
+  done
+}
+
+if [[ -n ${TMUX_PANE:-} && -n ${TMUX:-} ]]; then
+  autoload -Uz add-zsh-hook
+  add-zsh-hook chpwd _tmux_wname_chpwd
+  _tmux_wname_chpwd
+fi
