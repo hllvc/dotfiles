@@ -57,3 +57,7 @@ zsh-autosuggestions       85919cd   -         2026-12-07  -      auto    any    
 zsh-defer                 53a26e2   -         2026-12-07  -      auto    any    git-log                                         git -C ~/.oh-my-zsh/custom/plugins/zsh-defer rev-parse HEAD
 tmux-resurrect            cfd2386   -         2026-10-20  -      auto    any    git-log                                         git -C ~/.tmux/plugins/tmux-resurrect rev-parse HEAD
 tmux-continuum            9e375fb   -         2026-10-20  -      auto    any    git-log                                         git -C ~/.tmux/plugins/tmux-continuum rev-parse HEAD
+extrakto                  d1af779   -         2026-12-08  -      auto    any    git-log                                         git -C ~/.tmux/plugins/extrakto rev-parse HEAD
+tmux-fzf-url              7c4838e   -         2026-12-08  -      auto    any    git-log                                         git -C ~/.tmux/plugins/tmux-fzf-url rev-parse HEAD
+tmux-suspend              1a2f806   -         2026-12-08  -      auto    any    git-log                                         git -C ~/.tmux/plugins/tmux-suspend rev-parse HEAD
+tpm                       e261deb   -         2026-12-08  -      auto    any    git-log                                         git -C ~/.tmux/plugins/tpm rev-parse HEAD

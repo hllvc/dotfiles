@@ -19,6 +19,8 @@ Tmux helper scripts.
 | `mcp-resume.sh` | Restarts a pane's Claude session with MCP servers picked in fzf (`cmcp <picks> -- --resume <id>` via `replace-pane.sh`). `prefix C-p` in tmux, only in a Claude pane |
 | `resurrect-claude.sh` | tmux-resurrect post-save hook: rewrites saved `claude ...` pane commands (ps loses the quoting around `--settings` JSON) to the `claude --resume <id>` / `cmcp ... -- --resume <id>` relaunch from `claude-pane.sh` |
 | `keys-help.sh` | Searchable list of prefix keys that have a note (`bind -N`), ours (notes starting with ★) first, then tmux's defaults; Enter closes the popup and presses that key on the client. `--list` prints the list. `prefix ?` in tmux (replaces the default `list-keys`) |
+| `plugin-key-notes.sh` | Run by `.tmux.conf` after tpm: re-binds each plugin key (extrakto `a`, fzf-url `u`, resurrect `S`, tpm `I`/`U`/`M-u`) with the command the plugin itself just bound plus a ★ note, so `prefix ?` lists them. A key no plugin bound shows a status-line warning |
+| `suspend-keys.sh` | Run by `.tmux.conf` after tpm: moves tmux-suspend from F2 to `prefix C-b`, reusing the plugin's own commands. While suspended, `C-f C-b` resumes and `C-f C-f` sends `C-f` to the nested tmux |
 
 ## Other binds
 
