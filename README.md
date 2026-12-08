@@ -70,6 +70,8 @@ macOS only: LaunchAgents, `defaults`, `pbcopy`, Ghostty and 1Password are assume
 │   ├── functions       # Small zsh helpers (cpg, mvg, take, ...)
 │   ├── zshinit         # Zsh plugins/theme setup
 │   ├── tmux-pane-env   # Per-pane env snapshot, re-applied after a pane replace
+│   ├── envrc           # Minimal .envrc loader with an allow list (envrc allow)
+│   ├── tmux-window-name # Repo-named tmux windows follow the worktree: <repo>:<branch>
 │   ├── completions/    # Zsh completions (dotctl, sw, tofu, ...)
 │   └── scripts/        # Custom scripts
 │       ├── brewup.sh   # Manual Homebrew upgrade (alias: brewup)

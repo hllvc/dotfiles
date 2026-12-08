@@ -32,6 +32,9 @@
 #   sw.rebase      false = never rebase after -c
 #   sw.postCreate  shell command run inside every new worktree
 #   sw.remoteAge   days a remote-only branch counts as active (default 14)
+#   sw.carryDefault  path copied into every new worktree from the base (else
+#                  the default branch's) worktree when the repo does not carry
+#                  it; repeatable, any config level (default .envrc, none = off)
 #
 # Picker line: [*·]name  where  status  age  subject
 #   *        current branch; · visited recently (listed first, latest visit on top)
@@ -1594,8 +1597,31 @@ _afterWorktreeCreated() { #{{{
   elif ! _carryAsked; then
     _carryFirstTime "$1" "$2"
   fi
+  _carryDefaults "$1" "$2"
 }
 #}}}: _afterWorktreeCreated
+
+_carryDefaults() { #{{{
+  # sw.carryDefault paths (any config level, repeatable; default .envrc, "none"
+  # = off) are copied into the new worktree $1 from $2, else from the default
+  # branch's worktree, unless the repo carries the path itself or $1 has it.
+  local p m q src
+  local -a defs=()
+  mapfile -t defs < <(git config --get-all sw.carryDefault 2>/dev/null || echo .envrc)
+  for p in "${defs[@]}"; do
+    [[ -n $p && $p != none ]] || continue
+    [[ -e "$1/$p" || -L "$1/$p" ]] && continue
+    while IFS=$'\t' read -r m q; do [[ $q == "$p" ]] && continue 2; done < <(_carryEntries)
+    for src in "$2" "$(_worktreePath "$defaultBranch")"; do
+      [[ -n $src && $src != "$1" && -f "$src/$p" ]] || continue
+      mkdir -p "$(dirname "$1/$p")"
+      cp -p "$src/$p" "$1/$p" && _msg "copied $p from $(basename "$src") (sw.carryDefault)"
+      break
+    done
+  done
+  return 0
+}
+#}}}: _carryDefaults
 
 _carryPaths() { #{{{
   # Paths to act on: $2 when given, else a picker over worktree $1 ($3 = hint).

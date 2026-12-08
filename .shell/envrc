@@ -1,0 +1,134 @@
+# shellcheck shell=bash
+#
+# Minimal .envrc loader (direnv's trust model, without direnv). On chpwd and
+# once at shell start the nearest .envrc from $PWD upward is found (stat only).
+# When it is not the one this shell looked at last, the loaded one is undone and
+# the new one is sourced — if allowed: its sha256 is listed with its path in
+# $ENVRC_ALLOW_FILE (`envrc allow`). Editing the file needs a new allow.
+#
+# The .envrc is sourced by zsh in this shell, from its own directory, and the
+# exported environment is diffed before/after; leaving restores every exported
+# variable it set, changed, unexported or unset (unset again if it was unset).
+# Only exported variables are tracked: plain shell variables, functions,
+# aliases and options it defines stay. PATH_add <dir…> is provided, as in direnv.
+#
+# Cost: a cd walks the parents with [[ -f ]]; shasum is forked only when a
+# different .envrc comes into view (or on `envrc reload`), never per prompt.
+#
+# tmux-pane-env: a replaced pane re-applies the old shell's exported env first,
+# including what the .envrc had set. The names it carried in (unset in the fresh
+# shell) count as previously unset here, so leaving the directory unsets them
+# rather than keeping the carried values.
+#
+#   envrc allow [path]   allow the nearest (or the given) .envrc and load it
+#   envrc deny [path]    remove it from the allow list and unload it
+#   envrc reload         unload and evaluate again (re-hashes)
+#   envrc status         what is loaded and which variables it changed
+
+ENVRC_ALLOW_FILE="${ENVRC_ALLOW_FILE:-${XDG_STATE_HOME:-$HOME/.local/state}/envrc/allow}"
+zmodload zsh/parameter
+typeset -g _ENVRC_CUR= _ENVRC_LOADED=
+typeset -gA _ENVRC_OLD _ENVRC_WARNED
+typeset -ga _ENVRC_UNSET
+
+PATH_add() { local d; for d; do path=(${d:A} $path); done; }
+
+_envrc_find() { # nearest .envrc from $1 upward, in REPLY
+  local dir=$1
+  REPLY=
+  while [[ $dir != / ]]; do
+    [[ -f $dir/.envrc ]] && { REPLY=$dir/.envrc; return 0; }
+    dir=${dir:h}
+  done
+  return 1
+}
+
+_envrc_allowed() { # $1 = path, $2 = sha256
+  local line
+  [[ -r $ENVRC_ALLOW_FILE ]] || return 1
+  while IFS= read -r line; do
+    [[ $line == "$2 $1" ]] && return 0
+  done < $ENVRC_ALLOW_FILE
+  return 1
+}
+
+_envrc_unload() {
+  local k
+  [[ -n $_ENVRC_LOADED ]] || return 0
+  for k in $_ENVRC_UNSET; do unset $k; done
+  for k in ${(k)_ENVRC_OLD}; do export $k=${_ENVRC_OLD[$k]} 2>/dev/null; done
+  _ENVRC_LOADED= _ENVRC_OLD=() _ENVRC_UNSET=()
+}
+
+_envrc_load() { # $1 = path
+  local k here=$PWD old=$OLDPWD
+  local -A before
+  for k in ${(k)parameters[(R)*export*]}; do before[$k]=${(P)k}; done
+  for k in $TMUX_PANE_ENV_APPLIED; do unset "before[$k]"; done
+  builtin cd -q -- ${1:h} && { source $1 || print -u2 "envrc: $1 returned $?"; }
+  builtin cd -q -- $here; OLDPWD=$old
+  _ENVRC_LOADED=$1 _ENVRC_OLD=() _ENVRC_UNSET=()
+  for k in ${(k)parameters[(R)*export*]}; do
+    [[ $k == (_|PWD|OLDPWD) ]] && continue
+    if (( ! ${+before[$k]} )); then _ENVRC_UNSET+=($k)
+    elif [[ ${(P)k} != ${before[$k]} ]]; then _ENVRC_OLD[$k]=${before[$k]}; fi
+    unset "before[$k]"
+  done
+  for k in ${(k)before}; do
+    [[ $k == (_|PWD|OLDPWD) ]] || _ENVRC_OLD[$k]=${before[$k]}
+  done
+}
+
+_envrc_hook() {
+  local f sum
+  _envrc_find $PWD; f=$REPLY
+  [[ $f == $_ENVRC_CUR ]] && return 0
+  _ENVRC_CUR=$f
+  _envrc_unload
+  [[ -n $f ]] || return 0
+  sum=${"$(shasum -a 256 < $f)"%% *}
+  if _envrc_allowed $f $sum; then
+    _envrc_load $f
+  elif [[ ${_ENVRC_WARNED[$f]-} != $sum ]]; then
+    _ENVRC_WARNED[$f]=$sum
+    print -u2 "envrc: ${f/#$HOME/~} is not allowed (envrc allow)"
+  fi
+}
+
+envrc() {
+  local f line sum
+  local -a keep
+  if [[ $1 == (allow|deny) ]]; then
+    if [[ -n ${2-} ]]; then
+      f=${2:A}; [[ -d $f ]] && f=$f/.envrc
+    else
+      _envrc_find $PWD || { print -u2 "envrc: no .envrc here or above"; return 1; }
+      f=$REPLY
+    fi
+    [[ -r $ENVRC_ALLOW_FILE ]] && while IFS= read -r line; do
+      [[ ${line#* } == $f ]] || keep+=($line)
+    done < $ENVRC_ALLOW_FILE
+    if [[ $1 == allow ]]; then
+      [[ -f $f ]] || { print -u2 "envrc: $f not found"; return 1; }
+      sum=${"$(shasum -a 256 < $f)"%% *}
+      keep+=("$sum $f")
+    fi
+    [[ -d ${ENVRC_ALLOW_FILE:h} ]] || mkdir -p -m 700 ${ENVRC_ALLOW_FILE:h}
+    print -rl -- $keep >| $ENVRC_ALLOW_FILE
+    _ENVRC_CUR=; _envrc_hook
+  elif [[ $1 == reload ]]; then
+    _ENVRC_CUR=; _ENVRC_WARNED=(); _envrc_hook
+  elif [[ $1 == status ]]; then
+    print -r -- "loaded: ${_ENVRC_LOADED:-none}${_ENVRC_CUR:+  (nearest: $_ENVRC_CUR)}"
+    (( $#_ENVRC_UNSET )) && print -r -- "set:     ${(j: :)${(o)_ENVRC_UNSET}}"
+    (( $#_ENVRC_OLD )) && print -r -- "changed: ${(j: :)${(ok)_ENVRC_OLD}}"
+    return 0
+  else
+    print -u2 "usage: envrc allow|deny [path] | reload | status"; return 2
+  fi
+}
+
+autoload -Uz add-zsh-hook
+add-zsh-hook chpwd _envrc_hook
+_envrc_hook
+unset TMUX_PANE_ENV_APPLIED

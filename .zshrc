@@ -189,4 +189,7 @@ zvm_after_init_commands+=(
 # Last on purpose: the pane-env apply only sets variables this shell left unset,
 # so it has to run once everything else has configured itself.
 _load ".shell/tmux-pane-env"
+# After the pane-env apply: envrc treats the names it carried in as unset.
+_load ".shell/envrc"
+_load ".shell/tmux-window-name"
 

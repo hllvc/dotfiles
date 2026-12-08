@@ -13,6 +13,8 @@ Shell configuration files sourced by `.zshrc`.
 | `functions` | Small zsh helpers: `cpg` / `mvg` (copy or move, then `cd` into a directory target), `take` (mkdir and cd), `copy` / `cpaste` / `lscopy` / `cclean` (a `/tmp/copy` staging clipboard for files), `bup` (copy to `<name>.old`, then offer to delete the original), `res` (copy a file to its name minus the last extension), `vi` (nvim, or `cd` into a directory and open it; remembers the old directory in `~/.curr`), `bundle_id` (fzf-pick an app, copy its bundle id) |
 | `zshinit` | Oh-My-Zsh setup, Powerlevel10k theme, plugins, and Zsh behavior settings |
 | `tmux-pane-env` | Snapshots each tmux pane's exported env per prompt, and re-applies it (never overwriting) after a pane replace |
+| `envrc` | Minimal `.envrc` loader (direnv's trust model, no direnv): on `cd` sources the nearest `.envrc` if its sha256 was allowed (`envrc allow/deny/reload/status`, list in `~/.local/state/envrc/allow`) and restores every exported variable it touched on leaving. Test: `envrc.test.zsh` |
+| `tmux-window-name` | On `cd` into a bare+worktree repo, renames a tmux window named `<repo>` or `<repo>:…` to `<repo>:<branch>`; other window names are left alone. Test: `tmux-window-name.test.zsh` |
 
 ## Completions
 

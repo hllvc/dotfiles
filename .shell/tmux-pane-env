@@ -47,7 +47,10 @@ _tmux_pane_env_save() {
   export -p >| "$file" 2>/dev/null
 }
 
-# Startup: re-apply the previous shell's env, never overwriting our own.
+# Startup: re-apply the previous shell's env, never overwriting our own. The
+# names applied are left in TMUX_PANE_ENV_APPLIED for .shell/envrc, which
+# counts them as unset before its .envrc ran and clears the list.
+typeset -ga TMUX_PANE_ENV_APPLIED=()
 _tmux_pane_env_apply() {
   local file="${TMUX_PANE_RESTORE_ENV:-}"
   [[ -n $file && -r $file ]] || return 0
@@ -62,7 +65,7 @@ _tmux_pane_env_apply() {
     for pat in $TMUX_PANE_ENV_SKIP_GLOB; do
       [[ $name == ${~pat} ]] && continue 2
     done
-    eval "$line" 2>/dev/null
+    eval "$line" 2>/dev/null && TMUX_PANE_ENV_APPLIED+=("$name")
   done < "$file"
 }
 
