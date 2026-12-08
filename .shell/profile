@@ -20,11 +20,14 @@ export FZF_DEFAULT_OPTS='--bind=ctrl-l:select,ctrl-h:deselect,ctrl-n:clear-query
 
 # Ctrl-T: files and dirs via fd (respects .gitignore, shows dotfiles, skips .git)
 export FZF_CTRL_T_COMMAND='fd --hidden --exclude .git'
+# Ctrl-T and Ctrl-R open as a centered tmux popup (picker size, tmux's own rounded
+# border); outside tmux, fzf falls back to its usual inline view
+export FZF_CTRL_T_OPTS='--popup=center,60%,50%,border-native'
 # Ctrl-G (fzf's Alt-C widget, rebound in .zshrc): directories via fd, same rules
 export FZF_ALT_C_COMMAND='fd --type d --hidden --exclude .git'
 # Ctrl-R: Ctrl-Y copies the highlighted command to the clipboard instead of running it
 # ({} keeps the command's own spacing; sed drops only the leading history number)
-export FZF_CTRL_R_OPTS="--bind 'ctrl-y:execute-silent(printf %s {} | sed -E \"1s/^[[:space:]]*[0-9]+[*]?[[:space:]]+//\" | pbcopy)+abort' --header 'ctrl-y: copy'"
+export FZF_CTRL_R_OPTS="--popup=center,60%,50%,border-native --bind 'ctrl-y:execute-silent(printf %s {} | sed -E \"1s/^[[:space:]]*[0-9]+[*]?[[:space:]]+//\" | pbcopy)+abort' --header 'ctrl-y: copy'"
 
 export LANG=en_US.UTF-8
 export EDITOR='nvim'
