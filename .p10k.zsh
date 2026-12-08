@@ -292,7 +292,9 @@
   function p10k-on-pre-prompt() {
     _my_cloud_state='|' _my_aws_cmd= _my_aws_key='|'
     p10k display '*/(my_aws|azure|gcloud|google_app_cred)'=hide
-    if _my_aws_armed; then
+    # Instant prompt runs a saved copy of this hook before this file has defined
+    # _my_aws_armed; skip the check then, the real first prompt follows right after.
+    if (( $+functions[_my_aws_armed] )) && _my_aws_armed; then
       _my_cloud_state='aws|'
       p10k display '*/my_aws'=show
     fi
