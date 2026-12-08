@@ -1997,6 +1997,10 @@
   #               typed after changing current working directory.
   typeset -g POWERLEVEL9K_TRANSIENT_PROMPT=same-dir
 
+  # Mark each prompt with OSC 133 so tmux copy mode can jump between commands
+  # ([ / ] in copy mode, prefix [ from normal mode; see .tmux.conf).
+  typeset -g POWERLEVEL9K_TERM_SHELL_INTEGRATION=true
+
   # Instant prompt mode.
   #
   #   - off:     Disable instant prompt. Choose this if you've tried instant prompt and found
