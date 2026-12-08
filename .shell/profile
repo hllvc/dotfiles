@@ -20,6 +20,8 @@ export FZF_DEFAULT_OPTS='--bind=ctrl-l:select,ctrl-h:deselect,ctrl-n:clear-query
 
 # Ctrl-T: files and dirs via fd (respects .gitignore, shows dotfiles, skips .git)
 export FZF_CTRL_T_COMMAND='fd --hidden --exclude .git'
+# Ctrl-G (fzf's Alt-C widget, rebound in .zshrc): directories via fd, same rules
+export FZF_ALT_C_COMMAND='fd --type d --hidden --exclude .git'
 
 export LANG=en_US.UTF-8
 export EDITOR='nvim'

@@ -179,6 +179,8 @@ ZVM_VI_MAN_PAGER=nvim
 zvm_after_init_commands+=(
   'source /opt/homebrew/opt/fzf/shell/completion.zsh'
   'source /opt/homebrew/opt/fzf/shell/key-bindings.zsh'
+  # Ghostty sends Option+C as a character, so fzf's Alt-C dir jump lives on Ctrl-G
+  'bindkey -M viins "^G" fzf-cd-widget; bindkey -M vicmd "^G" fzf-cd-widget'
 )
 
 # To customize prompt, run `p10k configure` or edit ~/.p10k.zsh.
