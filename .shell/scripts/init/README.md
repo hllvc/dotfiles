@@ -8,4 +8,4 @@ Startup and initialization scripts.
 
 | Script | Description |
 |--------|-------------|
-| `tt.sh` | Tmux session manager that attaches to or creates sessions for a specified socket, with Ghostty integration |
+| `tt.sh` | Ghostty's startup command. `tt <socket>` attaches to that tmux server, starting it (continuum restores its backup) if needed; plain `tt` opens the socket picker (`tmux/switch-socket.sh`), or, inside tmux, moves the current client like `prefix G` |

@@ -11,29 +11,15 @@ if [[ -z "$socket" ]]; then
   fi
 fi
 
-# if [[ -z "$socket" ]]; then
-#   exit
-# fi
-
-_get_sockets() { #{{{
-  find "$TMUX_TMPDIR/tmux-501" \
-    -type s \
-    -exec basename {} \;
-}
-#}}}: _get_sockets
-
-_select_socket() { #{{{
-  printf "%s\n" "$(cat)" | fzf
-}
-#}}}: _select_socket
-
+# No socket given: the shared picker (live servers most recently used first,
+# restorable backups, new name, or no tmux). It re-runs this script for a socket
+# that has to be started.
 if [[ -z "$socket" ]]; then
-  mapfile socket_list < <(_get_sockets)
-  if ((${#socket_list} > 0)); then
-    socket="$(printf "%s%s" "${socket_list[@]}" "no_tmux" | _select_socket)"
-  else
-    exit
+  # Inside tmux, move this client (same as prefix G) instead of nesting tmux.
+  if [[ -n "$TMUX" ]]; then
+    exec "$HOME/.shell/scripts/tmux/switch-socket.sh" "$(tmux display-message -p '#{client_name}')"
   fi
+  exec "$HOME/.shell/scripts/tmux/switch-socket.sh" --tt
 fi
 readonly socket
 

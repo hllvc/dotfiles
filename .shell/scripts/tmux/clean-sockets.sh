@@ -6,6 +6,9 @@
 # A live server on a picked socket is killed first, without saving. The server
 # this runs from is never offered. Bound to prefix+X via display-popup, and
 # runnable directly (the `tclean` alias) in any terminal.
+#
+#   --dead  no picker, no prompt: remove dead sockets (no server) that have no
+#           backup. Ones with a backup stay, so they can still be restored.
 set -uo pipefail
 
 sock_dir="${TMUX_TMPDIR:-$HOME/.tmux/sockets}/tmux-$(id -u)"
@@ -14,7 +17,8 @@ env_dir="${TMUX_PANE_ENV_DIR:-$HOME/.tmux/pane-env}"
 current=""
 [[ -n "${TMUX:-}" && "$(dirname "${TMUX%%,*}")" == "$sock_dir" ]] && current=$(basename "${TMUX%%,*}")
 
-_pause() { [[ -n "${TMUX:-}" ]] && { echo "(any key to close)"; read -rsn1; }; }
+dead=""; [[ "${1:-}" == --dead ]] && dead=1
+_pause() { [[ -n "${TMUX:-}" && -z "$dead" ]] && { echo "(any key to close)"; read -rsn1; }; return 0; }
 
 # Every socket file plus every backup dir, so orphaned backups show up too.
 names=$(
@@ -42,19 +46,29 @@ for n in $names; do
   rows+=$(printf '%-20s %-12s backup:%s' "$n" "$state" "$backup")$'\n'
 done
 
+if [[ -n "$dead" ]]; then
+  picked=$(printf '%s' "$rows" | awk '$2 == "dead" && $3 == "backup:-"')
+  [[ -n "$picked" ]] || { echo "No dead sockets without a backup."; exit 0; }
+  ok=y
+fi
+
 if [[ -z "$rows" ]]; then
   echo "Nothing to clean${current:+ (besides the current server, $current)}."
   _pause
   exit 0
 fi
 
-picked=$(printf '%s' "$rows" | fzf --multi --prompt="clean> " \
-  --header=$'TAB mark · ENTER remove marked (socket + backup) · ESC cancel\nLIVE = running server (s=sessions, c=clients), killed WITHOUT saving') || exit 0
+if [[ -z "${picked:-}" ]]; then
+  picked=$(printf '%s' "$rows" | fzf --multi --prompt="clean> " \
+    --header=$'TAB mark · ENTER remove marked (socket + backup) · ESC cancel\nLIVE = running server (s=sessions, c=clients), killed WITHOUT saving') || exit 0
+fi
 [[ -n "$picked" ]] || exit 0
 
-echo "Will remove:"
-echo "$picked" | sed 's/^/  /'
-read -rp "Proceed? (y/n) " ok
+if [[ -z "${ok:-}" ]]; then
+  echo "Will remove:"
+  echo "$picked" | sed 's/^/  /'
+  read -rp "Proceed? (y/n) " ok
+fi
 [[ "$ok" == y ]] || exit 0
 
 while read -r n state _; do
