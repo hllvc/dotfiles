@@ -142,37 +142,37 @@ Selection: `<C-Space>` grow the selection to the enclosing node, `<BS>` shrink.
 
 Buffer-local, attached per language server.
 
-| Key                        | Action                                                                 |
-| -------------------------- | ---------------------------------------------------------------------- |
-| `gd` / `gD`                | Definition / declaration                                               |
-| `gr`                       | References                                                             |
-| `gi`                       | Implementation                                                         |
-| `K`                        | Hover docs                                                             |
-| `<leader>k`                | Signature help                                                         |
-| `<leader>cr`               | Rename                                                                 |
-| `<leader>ca`               | Code action (also visual)                                              |
-| `<leader>cD`               | Type definition                                                        |
-| `<leader>cd`               | Diagnostic float                                                       |
-| `<leader>cq`               | Buffer diagnostics in Trouble                                          |
-| `<leader>cs`               | YAML / Helm values buffers only: pick the schema by hand (schema-companion) |
+| Key                        | Action                                                                                                                                 |
+| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `gd` / `gD`                | Definition / declaration                                                                                                               |
+| `gr`                       | References                                                                                                                             |
+| `gi`                       | Implementation                                                                                                                         |
+| `K`                        | Hover docs                                                                                                                             |
+| `<leader>k`                | Signature help                                                                                                                         |
+| `<leader>cr`               | Rename                                                                                                                                 |
+| `<leader>ca`               | Code action (also visual)                                                                                                              |
+| `<leader>cD`               | Type definition                                                                                                                        |
+| `<leader>cd`               | Diagnostic float                                                                                                                       |
+| `<leader>cq`               | Buffer diagnostics in Trouble                                                                                                          |
+| `<leader>cs`               | YAML / Helm values buffers only: pick the schema by hand (schema-companion)                                                            |
 | `<leader>cu`               | Workflow files (`.github`, `.forgejo`, `.gitea`) only, set when the buffer opens: bump every `uses:` pin to the version its note names |
-| `[d` / `]d`                | Previous / next diagnostic                                             |
-| `<leader>wa` / `wr` / `wl` | Add / remove / list workspace folder                                   |
+| `[d` / `]d`                | Previous / next diagnostic                                                                                                             |
+| `<leader>wa` / `wr` / `wl` | Add / remove / list workspace folder                                                                                                   |
 
 One result jumps straight there; several open Trouble.
 
 ## Completion
 
-| Key               | Action                                             |
-| ----------------- | -------------------------------------------------- |
-| `<C-j>` / `<C-k>` | Next / previous item (`<C-j>` also opens the menu) |
-| `<C-l>`           | Confirm, or expand a snippet, or trigger Copilot   |
-| `<C-h>`           | Dismiss the menu and any Copilot suggestion        |
-| `<C-n>` / `<C-p>` | Jump forward / back through snippet placeholders   |
-| `<C-u>` / `<C-d>` | Scroll the docs popup                              |
-| `<Tab>`           | Accept the Copilot suggestion                      |
+| Key               | Action                                                  |
+| ----------------- | ------------------------------------------------------- |
+| `<C-j>` / `<C-k>` | Next / previous item (`<C-j>` also opens the menu)      |
+| `<C-l>`           | Confirm, or expand a snippet, or trigger Copilot        |
+| `<C-h>`           | Dismiss the menu and any Copilot suggestion             |
+| `<C-n>` / `<C-p>` | Jump forward / back through snippet placeholders        |
+| `<C-u>` / `<C-d>` | Scroll the docs popup                                   |
+| `<Tab>`           | Accept the Copilot suggestion                           |
 | `<Tab>` (visual)  | Store the selection for a snippet's `$TM_SELECTED_TEXT` |
-| `<M-]>` / `<M-[>` | Cycle Copilot suggestions                          |
+| `<M-]>` / `<M-[>` | Cycle Copilot suggestions                               |
 
 In GitHub workflows (`lua/gha.lua`) the menu also offers the action's tags after
 `uses: owner/repo@` (major tags first), the repo's branches and tags under
@@ -231,6 +231,7 @@ an unformatted file does not reformat the whole thing.
 | `<leader>ghp` / `gt`       | Preview hunk (float / inline)                            |
 | `<leader>ghb`              | Blame this line                                          |
 | `<leader>ghd` / `ghD`      | Diff against index / `~`                                 |
+| `<leader>ghv` / `ghc`      | Review panel: worktree / HEAD commit                     |
 | `<leader>gw`               | Toggle word diff                                         |
 | `ih`                       | Hunk textobject                                          |
 
@@ -282,16 +283,16 @@ day, when the oldest inbox item is more than 5 days old.
 
 ## Tools
 
-| Key                           | Action                                       |
-| ----------------------------- | -------------------------------------------- |
-| `<leader>cm`                  | Mason — install servers, formatters, linters |
-| `<leader>vs`                  | Pick a Python virtualenv                     |
-| `<leader>snl` / `snh` / `sna` / `snd` | Noice: last message / history / all messages / dismiss |
-| `<S-Enter>` (cmdline)         | Noice: show the command's output in a split instead of the cmdline |
-| `<C-f>` / `<C-b>`             | Scroll the LSP hover or signature window while it is open (otherwise their usual meaning) |
-| `:Lazy`                       | Plugin manager                               |
-| `:StartupTime`                | Profile startup                              |
-| `:MarkdownPreviewToggle`      | Live markdown preview in the browser         |
+| Key                                   | Action                                                                                    |
+| ------------------------------------- | ----------------------------------------------------------------------------------------- |
+| `<leader>cm`                          | Mason — install servers, formatters, linters                                              |
+| `<leader>vs`                          | Pick a Python virtualenv                                                                  |
+| `<leader>snl` / `snh` / `sna` / `snd` | Noice: last message / history / all messages / dismiss                                    |
+| `<S-Enter>` (cmdline)                 | Noice: show the command's output in a split instead of the cmdline                        |
+| `<C-f>` / `<C-b>`                     | Scroll the LSP hover or signature window while it is open (otherwise their usual meaning) |
+| `:Lazy`                               | Plugin manager                                                                            |
+| `:StartupTime`                        | Profile startup                                                                           |
+| `:MarkdownPreviewToggle`              | Live markdown preview in the browser                                                      |
 
 ---
 
@@ -308,26 +309,26 @@ day, when the oldest inbox item is more than 5 days old.
 
 ### Navigation & search
 
-| Plugin                      | Purpose                                    |
-| --------------------------- | ------------------------------------------ |
-| telescope.nvim              | Fuzzy finder for everything                |
-| telescope-fzf-native.nvim   | Native sorter; makes Telescope fast        |
+| Plugin                      | Purpose                                              |
+| --------------------------- | ---------------------------------------------------- |
+| telescope.nvim              | Fuzzy finder for everything                          |
+| telescope-fzf-native.nvim   | Native sorter; makes Telescope fast                  |
 | flash.nvim                  | Label-based jumping (its `f`/`t` integration is off) |
-| nvim-treesitter-textobjects | Syntax-aware textobjects and motions       |
+| nvim-treesitter-textobjects | Syntax-aware textobjects and motions                 |
 
 ### LSP & completion
 
-| Plugin                                                                  | Purpose                                   |
-| ----------------------------------------------------------------------- | ----------------------------------------- |
-| nvim-lspconfig                                                          | Starts and configures language servers    |
-| mason.nvim / mason-lspconfig.nvim                                       | Installs servers, formatters, linters     |
-| nvim-cmp                                                                | Completion menu                           |
-| cmp-nvim-lsp, -buffer, -path, -cmdline, -calc, -nvim-lsp-signature-help | Completion sources                        |
-| LuaSnip, cmp_luasnip                                                    | Snippet engine and its source             |
-| lazydev.nvim, luvit-meta                                                | Neovim API types when editing this config |
-| schemastore.nvim                                                        | JSON/YAML schemas                         |
+| Plugin                                                                  | Purpose                                                             |
+| ----------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| nvim-lspconfig                                                          | Starts and configures language servers                              |
+| mason.nvim / mason-lspconfig.nvim                                       | Installs servers, formatters, linters                               |
+| nvim-cmp                                                                | Completion menu                                                     |
+| cmp-nvim-lsp, -buffer, -path, -cmdline, -calc, -nvim-lsp-signature-help | Completion sources                                                  |
+| LuaSnip, cmp_luasnip                                                    | Snippet engine and its source                                       |
+| lazydev.nvim, luvit-meta                                                | Neovim API types when editing this config                           |
+| schemastore.nvim                                                        | JSON/YAML schemas                                                   |
 | schema-companion.nvim                                                   | Per-kind Kubernetes schemas and CRDs, manual pick with `<leader>cs` |
-| fidget.nvim                                                             | LSP progress indicator                    |
+| fidget.nvim                                                             | LSP progress indicator                                              |
 
 ### Formatting & linting
 
@@ -383,12 +384,12 @@ day, when the oldest inbox item is more than 5 days old.
 
 ### AI, tmux, libraries
 
-| Plugin             | Purpose                                   |
-| ------------------ | ----------------------------------------- |
-| claudecode.nvim    | Claude Code in Neovim                     |
-| copilot.lua        | Inline suggestions                        |
-| vim-tmux-navigator | Unified split/pane movement               |
-| vim-zoom           | Maximize a split                          |
+| Plugin             | Purpose                                                                              |
+| ------------------ | ------------------------------------------------------------------------------------ |
+| claudecode.nvim    | Claude Code in Neovim                                                                |
+| copilot.lua        | Inline suggestions                                                                   |
+| vim-tmux-navigator | Unified split/pane movement                                                          |
+| vim-zoom           | Maximize a split                                                                     |
 | plenary.nvim       | Lua stdlib, a dependency of Telescope, schema-companion, typescript-tools and others |
 
 ---

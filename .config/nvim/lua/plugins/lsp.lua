@@ -435,6 +435,10 @@ return {
 						run = "onSave",
 					},
 				},
+				-- TODO: try switching to tofu_ls (lspconfig now gives it terraform +
+				-- terraform-vars). Needs: tofu-ls installed (Mason?), this root_dir carried
+				-- over (its default markers are only .terraform/.git = one client per repo),
+				-- conform terraform_fmt -> tofu_fmt, then a check in real Terraform repos.
 				terraformls = {
 					-- Nearest ancestor holding terraform config/state wins, so each root module
 					-- gets its own client instead of one client at the repo root. Replaces
@@ -961,7 +965,7 @@ return {
 				untracked = { text = "" },
 			},
 			signs_staged_enable = true,
-			-- Enable line number highlighting (equivalent to gitgutter highlight_linenrs)
+			-- No line number highlighting (gitgutter's highlight_linenrs); signs only
 			numhl = false,
 			on_attach = function(buffer)
 				local gs = package.loaded.gitsigns
@@ -993,6 +997,11 @@ return {
 				map("n", "<leader>ghD", function()
 					gs.diffthis("~")
 				end, "Diff This ~")
+				-- Repo-wide review panel (opens in a new tab). Keys live in the left file
+				-- tree only: s/u/<Space> stage/unstage/toggle (worktree view, not --commit),
+				-- gu unified layout, g? help, q closes the tab. ]f/[f work from any pane.
+				map("n", "<leader>ghv", "<cmd>Gitsigns diff<CR>", "Diff Panel (worktree)")
+				map("n", "<leader>ghc", "<cmd>Gitsigns diff --commit HEAD<CR>", "Diff Panel (HEAD commit)")
 				-- Was toggle_deleted (deprecated). Upstream's replacement is per-hunk at the
 				-- cursor rather than a buffer-wide toggle.
 				map("n", "<leader>gt", gs.preview_hunk_inline, "Preview Hunk Inline")

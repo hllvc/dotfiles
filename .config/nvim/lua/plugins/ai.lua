@@ -53,7 +53,6 @@ return {
 			terminal = {
 				provider = "native",
 				split_width_percentage = 0.40,
-				auto_close = true,
 			},
 
 			-- Diff Integration

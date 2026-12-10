@@ -335,6 +335,22 @@ vim.api.nvim_create_autocmd("BufWritePost", {
 	end,
 })
 
+-- claudecode's native terminal only enters terminal mode when the plugin focuses it.
+-- Restore entering it on any window switch (<C-w>l, mouse), as before the update.
+local claudecode_insert = augroup("claudecode_insert")
+vim.api.nvim_create_autocmd("FileType", {
+	group = claudecode_insert,
+	pattern = "claudecode",
+	callback = function(ev)
+		vim.api.nvim_clear_autocmds({ group = claudecode_insert, buffer = ev.buf, event = "BufEnter" })
+		vim.api.nvim_create_autocmd("BufEnter", {
+			group = claudecode_insert,
+			buffer = ev.buf,
+			command = "startinsert",
+		})
+	end,
+})
+
 -- Terminal buffer settings
 vim.api.nvim_create_autocmd("TermOpen", {
 	group = augroup("terminal_settings"),

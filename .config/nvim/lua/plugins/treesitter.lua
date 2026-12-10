@@ -33,6 +33,7 @@ return {
 				"vim",
 				"vimdoc",
 				"yaml",
+				"zsh",
 			})
 
 			-- Highlighting and indent via treesitter. The main branch installs parsers but

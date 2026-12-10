@@ -275,7 +275,9 @@ return {
 
 	-- Core UI dependencies
 	{ "nvim-lua/plenary.nvim", lazy = true },
-	{ "nvim-tree/nvim-web-devicons", lazy = true },
+	-- prefix: Dockerfile.dev, Makefile.local etc. fall back to the base name's icon
+	-- when neither the full name nor the extension has one.
+	{ "nvim-tree/nvim-web-devicons", lazy = true, opts = { prefix = true } },
 	{ "MunifTanjim/nui.nvim", lazy = true },
 
 	-- Which-key
