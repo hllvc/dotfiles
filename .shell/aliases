@@ -48,6 +48,12 @@ alias gprm='git pull --rebase origin $(gh repo view --json defaultBranchRef --jq
 alias doc='cd ~/Documents'
 alias pic='cd ~/Pictures'
 alias dw='cd ~/Downloads'
+
+# named directories: ~sg/infra, cp x ~p/..., nvim ~art/<Tab>; with autocd, ~sg alone
+# cds there too. The aliases above stay for the plain jump.
+hash -d sg="$MY_GIT_DIR/stackguardian" p="$MY_GIT_DIR/private" \
+  art="$MY_GIT_DIR/stackguardian/00-artifacts" \
+  doc="$HOME/Documents" dw="$HOME/Downloads" pic="$HOME/Pictures"
 # alias th='cd ~/.themes'
 alias ..='cd ..'
 
