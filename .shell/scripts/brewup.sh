@@ -3,8 +3,9 @@
 # brewup: the manual Homebrew upgrade.
 #
 #   brewup       upgrade everything (lib/brew-upgrade.sh, shared with the
-#                homebrew-update cron), then report tools in .versions that
-#                aren't at their tested version and triage them right away
+#                homebrew-update cron), update the nvim plugins (Lazy sync,
+#                lazy-lock.json committed), then report tools in .versions
+#                that aren't at their tested version and triage them right away
 #   brewup -n    preview: what's outdated and what the brew pins would let
 #                through or hold; installs nothing
 #
@@ -39,6 +40,63 @@ _preview() {
   echo "${held:-all pinned formulae are current}"
 }
 
+# Lazy plugin update, after brew so it runs on the neovim just installed. The
+# new lazy-lock.json is committed on its own: the nvim-plugins row in .versions
+# probes that file's last commit, so the triage below then reviews the plugin
+# changes like any other drift. Blocked (not on main, rebase/merge, lock already
+# edited by hand) → the plugins stay as they are.
+_nvim_plugins() {
+  local lock=.config/nvim/lazy-lock.json branch p before
+  command -v nvim >/dev/null || {
+    echo "nvim not found, skipped"
+    return 0
+  }
+  branch="$(git -C "$REPO_ROOT" symbolic-ref --short -q HEAD)"
+  if [[ "$branch" != main ]]; then
+    echo "skipped: the dotfiles repo is on ${branch:-a detached HEAD}, not main"
+    return 0
+  fi
+  for p in rebase-merge rebase-apply MERGE_HEAD CHERRY_PICK_HEAD REVERT_HEAD; do
+    if [[ -e "$(git -C "$REPO_ROOT" rev-parse --path-format=absolute --git-path "$p")" ]]; then
+      echo "skipped: a rebase or merge is in progress"
+      return 0
+    fi
+  done
+  if [[ -n "$(git -C "$REPO_ROOT" status --porcelain -- "$lock")" ]]; then
+    echo "skipped: $lock has uncommitted changes"
+    return 0
+  fi
+
+  before="$(git -C "$REPO_ROOT" rev-parse HEAD)"
+  # sync = install missing + clean removed + update; the bang waits for it.
+  nvim --headless "+Lazy! sync" +qa || return 1
+  echo
+
+  if [[ -z "$(git -C "$REPO_ROOT" status --porcelain -- "$lock")" ]]; then
+    echo "all plugins current"
+    return 0
+  fi
+  # Body: one line per changed plugin, old → new commit.
+  local body
+  body="$(git -C "$REPO_ROOT" diff -U0 -- "$lock" | awk '
+    /^[-+] *"/ {
+      match($0, /"[^"]+"/); name = substr($0, RSTART + 1, RLENGTH - 2)
+      match($0, /"commit": *"[0-9a-f]+/); c = substr($0, RSTART, RLENGTH)
+      sub(/.*"/, "", c); c = substr(c, 1, 7)
+      if (substr($0, 1, 1) == "-") old[name] = c; else new[name] = c
+      seen[name] = 1
+    }
+    END {
+      for (n in seen) printf "%s %s → %s\n", n, (n in old ? old[n] : "new"), (n in new ? new[n] : "removed")
+    }' | sort)"
+  echo "$body"
+  if ! git -C "$REPO_ROOT" commit -q -m "feat: nvim — plugin updates" -m "$body" -- "$lock"; then
+    echo "the commit failed; $lock is left changed"
+    return 1
+  fi
+  echo "committed $(git -C "$REPO_ROOT" rev-parse --short HEAD) (from $(git -C "$REPO_ROOT" rev-parse --short "$before"))"
+}
+
 case "${1:-}" in
 "") ;;
 -n)
@@ -65,6 +123,13 @@ trap 'exit 130' INT
 # sudo prompts work.
 BREW_UPGRADE_FAILED_FILE="$failed_file" bash "$CORE"
 (($? == 130)) && exit 130
+
+_section "nvim plugins"
+if ! _nvim_plugins; then
+  # Same one-line list the brew steps leave there.
+  prev="$(<"$failed_file")"
+  echo "${prev:+$prev, }nvim plugins" >"$failed_file"
+fi
 
 _section "versions"
 # Prints only what isn't ok (or says all is), plus the recent silent accepts.

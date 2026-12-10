@@ -211,7 +211,7 @@ tool differs from the version in .versions?
                                                     window in the `updates` session
 ```
 
-**Upgrading.** `brewup -n` previews without installing; `brewup` runs the full sequence, then lists what drifted and triages it (plans draft in the background). tmux, neovim and fzf get patch releases automatically; anything bigger is held (below).
+**Upgrading.** `brewup -n` previews without installing; `brewup` runs the full sequence plus a Lazy sync of the nvim plugins (committing `lazy-lock.json`, skipped off `main` or when the lock has uncommitted edits), then lists what drifted and triages it (plans draft in the background). tmux, neovim and fzf get patch releases automatically; anything bigger is held (below).
 
 **A "Plan ready" notification.**
 1. Click *Open*. It switches your tmux client to the `updates` session on the `personal` socket, to the window named `<tool> <from>→<to>`.

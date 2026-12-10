@@ -8,6 +8,6 @@ A tool this dotfiles repository (the current directory) configures has changed, 
    - **Held upgrade** (only if `to` is not installed yet): take it now or not, and why.
    - **Not affected**: what you checked and found fine, so I don't recheck it.
    - Mark anything you couldn't confirm and say where you looked.
-4. Finish with the steps after approval: make the edits; `./dotctl versions upgrade <tool>` if taking a held upgrade; `./dotctl versions accept <tool>`; commit the edits together with `.versions` and the files `accept` synced, following the repo's commit conventions. Don't push.
+4. Finish with the steps after approval: make the edits; `./dotctl versions upgrade <tool>` if taking a held upgrade; `./dotctl versions accept <tool>`; commit the edits together with `.versions` and the files `accept` synced, following the repo's commit conventions, in my voice: no Co-Authored-By, "Generated with" or any other trailer or footer naming an AI assistant. Don't push.
 
-If nothing actually needs changing after all, say so plainly; then the only step is `./dotctl versions accept <tool>` and a commit.
+If nothing actually needs changing after all, say so plainly; then the only step is `./dotctl versions accept <tool>` and a commit (same rules, no AI trailer).
