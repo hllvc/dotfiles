@@ -192,7 +192,8 @@
     "cc-plugin-you-should-know@builtin": true,
     "cache-tax@claude-code-mods": true,
     "terminal-browser@terminal-browser": true,
-    "tirith@skills-dir": false
+    "tirith@skills-dir": false,
+    "codex@openai-codex": true
   },
   "extraKnownMarketplaces": {
     "claude-plugins-official": {
@@ -211,6 +212,12 @@
       "source": {
         "source": "github",
         "repo": "zenbu-labs/terminal-browser"
+      }
+    },
+    "openai-codex": {
+      "source": {
+        "source": "github",
+        "repo": "openai/codex-plugin-cc"
       }
     }
   },
