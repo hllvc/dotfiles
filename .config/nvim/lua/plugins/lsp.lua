@@ -60,7 +60,7 @@ local function gh_actions_prefetch(root, done)
 		}, { cwd = top }, function(res)
 			local ok, repo = pcall(vim.json.decode, res.stdout or "")
 			if res.code == 0 and ok and type(repo) == "table" then
-				repo.workspaceUri = vim.uri_from_fname(top)
+				repo.workspaceUri = vim.uri.from_fname(top)
 				gh.repos[top] = repo
 			else
 				gh.repos[top] = false
@@ -124,7 +124,7 @@ local function kubernetes_dispatch(schemas)
 	end
 	return {
 		name = ("Kubernetes: %s"):format(table.concat(names, ", ")),
-		uri = vim.uri_from_fname(path),
+		uri = vim.uri.from_fname(path),
 		source = "Kubernetes",
 	}
 end
@@ -503,7 +503,7 @@ return {
 							if method ~= "textDocument/completion" or type(handler) ~= "function" then
 								return request(self, method, params, handler, ...)
 							end
-							local bufnr = vim.uri_to_bufnr(params.textDocument.uri)
+							local bufnr = vim.uri.to_buf(params.textDocument.uri)
 							local line = vim.api.nvim_buf_get_lines(
 								bufnr,
 								params.position.line,

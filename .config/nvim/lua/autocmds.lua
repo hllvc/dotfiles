@@ -342,10 +342,10 @@ vim.api.nvim_create_autocmd("FileType", {
 	group = claudecode_insert,
 	pattern = "claudecode",
 	callback = function(ev)
-		vim.api.nvim_clear_autocmds({ group = claudecode_insert, buffer = ev.buf, event = "BufEnter" })
+		vim.api.nvim_clear_autocmds({ group = claudecode_insert, buf = ev.buf, event = "BufEnter" })
 		vim.api.nvim_create_autocmd("BufEnter", {
 			group = claudecode_insert,
-			buffer = ev.buf,
+			buf = ev.buf,
 			command = "startinsert",
 		})
 	end,

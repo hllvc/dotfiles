@@ -93,7 +93,7 @@ function M.prompt(opts)
 	vim.keymap.set("n", "<CR>", submit, mopts)
 	vim.keymap.set("n", "<Esc>", close, mopts)
 	vim.keymap.set("n", "q", close, mopts)
-	vim.api.nvim_create_autocmd("WinLeave", { buffer = pbuf, once = true, callback = close })
+	vim.api.nvim_create_autocmd("WinLeave", { buf = pbuf, once = true, callback = close })
 	vim.cmd("startinsert")
 end
 

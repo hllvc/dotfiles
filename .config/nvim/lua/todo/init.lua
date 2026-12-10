@@ -303,7 +303,7 @@ function M.attach(buf)
 	local group = vim.api.nvim_create_augroup("todo_buf_" .. buf, { clear = true })
 	vim.api.nvim_create_autocmd({ "TextChanged", "InsertLeave" }, {
 		group = group,
-		buffer = buf,
+		buf = buf,
 		callback = function()
 			schedule_write(buf)
 			require("todo.view").refresh(buf)
@@ -312,7 +312,7 @@ function M.attach(buf)
 	})
 	vim.api.nvim_create_autocmd("BufWritePost", {
 		group = group,
-		buffer = buf,
+		buf = buf,
 		callback = function()
 			require("todo.status").invalidate()
 			vim.defer_fn(function()
@@ -322,7 +322,7 @@ function M.attach(buf)
 	})
 	vim.api.nvim_create_autocmd("BufEnter", {
 		group = group,
-		buffer = buf,
+		buf = buf,
 		callback = function()
 			if not vim.bo[buf].modified then
 				vim.cmd("silent! checktime " .. buf)
@@ -333,7 +333,7 @@ function M.attach(buf)
 	-- on its own writes, so redo the unicode markers and the view here.
 	vim.api.nvim_create_autocmd("FileChangedShellPost", {
 		group = group,
-		buffer = buf,
+		buf = buf,
 		callback = function()
 			vim.schedule(function()
 				local ok, parser = pcall(require, "checkmate.parser")
@@ -349,7 +349,7 @@ function M.attach(buf)
 	})
 	vim.api.nvim_create_autocmd("CursorMoved", {
 		group = group,
-		buffer = buf,
+		buf = buf,
 		callback = function()
 			require("todo.due").cursor_moved(buf)
 		end,
