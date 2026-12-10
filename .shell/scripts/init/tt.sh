@@ -30,6 +30,9 @@ elif [[ "$socket" == "no_tmux" ]]; then
   exit 0
 fi
 
+# Put this socket first in the picker's history, so prefix C-g knows where you were.
+"$HOME/.shell/scripts/tmux/switch-socket.sh" --record "$TMUX_TMPDIR/tmux-$(id -u)/$socket"
+
 if [[ -n "$TMUX" ]]; then
   tmux detach
 fi

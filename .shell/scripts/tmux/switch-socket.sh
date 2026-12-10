@@ -5,6 +5,7 @@
 #                                           same window (detach-client -E)
 #   switch-socket.sh <client_name> --last   back to the previous live socket (picker if none)
 #   switch-socket.sh --tt                   picker outside tmux (tt.sh); attaches in place
+#   switch-socket.sh --record <socket_path> put a socket first in the history (tt.sh <name>)
 #
 # Bound to prefix+G (picker, in a popup) and prefix+C-g (--last, via run-shell).
 #
@@ -13,6 +14,8 @@
 # $TMUX_TMPDIR and /tmp (a server started without TMUX_TMPDIR lands there).
 #   enter   attach (server's last session)    ctrl-s  pick a session first
 #   ctrl-x  kill the highlighted live server  new name + enter: start a new server
+#   ctrl-a  toggle: every session on every server (server: session), incl. this one;
+#           enter goes there, ctrl-x kills that session
 # Choices are recorded most-recent-first in $XDG_STATE_HOME/tmux/socket-mru.
 
 self="${BASH_SOURCE[0]}"
@@ -28,9 +31,10 @@ _live() { [[ -S "$1" ]] && [[ -n "$(tmux -S "$1" list-sessions -F x 2>/dev/null)
 
 # fzf preview: windows of a live server, or of a backup's last save.
 if [[ "${1:-}" == --preview ]]; then
-  path=$2 kind=$3
+  path=$2 kind=$3 session=${4:-}
   case $kind in
     live) tmux -S "$path" list-windows -a -F "$win_fmt" 2>/dev/null ;;
+    sess) tmux -S "$path" list-windows -t "=$session" -F "$win_fmt" 2>/dev/null ;;
     restore)
       echo "down; enter restores the last save:"
       awk -F'\t' '
@@ -45,7 +49,9 @@ if [[ "${1:-}" == --preview ]]; then
 fi
 
 mode=pick client="" current=""
-if [[ "${1:-}" == --tt ]]; then
+if [[ "${1:-}" == --record ]]; then
+  mode=record
+elif [[ "${1:-}" == --tt ]]; then
   mode=tt
 else
   client="$1"
@@ -58,6 +64,11 @@ _record() {
   { echo "$1"; [[ -n "$current" ]] && echo "$current"; [[ -f "$mru" ]] && grep -vxF -e "$1" -e "${current:-$1}" "$mru"; } \
     | grep -v '^$' | head -50 > "$mru.tmp" && mv "$mru.tmp" "$mru"
 }
+
+if [[ $mode == record ]]; then
+  [[ -n "${2:-}" ]] && _record "$2"
+  exit 0
+fi
 
 # Run the attach/start command: in place (tt) or by moving this client (popup).
 _go() {
@@ -83,21 +94,42 @@ if [[ $mode == last ]]; then
   exit 0
 fi
 
-_rows() {
+# All candidate socket paths, most recently used first, then by name.
+_ordered() {
   local -A seen
-  local -a ordered=()
-  local p d n
+  local p d
   if [[ -f "$mru" ]]; then
-    while read -r p; do [[ -n "$p" && -z "${seen[$p]:-}" ]] && seen[$p]=1 && ordered+=("$p"); done < "$mru"
+    while read -r p; do [[ -n "$p" && -z "${seen[$p]:-}" ]] && seen[$p]=1 && echo "$p"; done < "$mru"
   fi
   for d in "${dirs[@]}"; do
-    for p in "$d"/*; do [[ -z "${seen[$p]:-}" ]] && seen[$p]=1 && ordered+=("$p"); done
+    for p in "$d"/*; do [[ -z "${seen[$p]:-}" ]] && seen[$p]=1 && echo "$p"; done
   done
   for d in "$res_dir"/*/; do
     p="$sock_dir/$(basename "$d")"
-    [[ -z "${seen[$p]:-}" ]] && seen[$p]=1 && ordered+=("$p")
+    [[ -z "${seen[$p]:-}" ]] && seen[$p]=1 && echo "$p"
   done
+}
 
+# ctrl-a view: one row per session on every live server, this server included.
+_session_rows() {
+  local p name here
+  [[ -n "$current" ]] && here=$(tmux display-message -p -c "$client" '#S' 2>/dev/null)
+  { [[ -n "$current" ]] && echo "$current"; _ordered | grep -vxF "${current:-//}"; } | while read -r p; do
+    _live "$p" || continue
+    name=$(basename "$p"); [[ "$p" == /tmp/* ]] && name+="(tmp)"
+    tmux -S "$p" list-sessions -F '#S	#{session_windows}	#{session_attached}' | while IFS=$'\t' read -r sn nw att; do
+      local mark=" "; ((att)) && mark="●"
+      [[ "$p" == "$current" && "$sn" == "$here" ]] && mark="▸"
+      printf '%s\tsess\t%s %-30s %3sw\t%s\n' "$p" "$mark" "$name: $sn" "$nw" "$sn"
+    done
+  done
+}
+
+_rows() {
+  [[ $view == sessions ]] && { _session_rows; return; }
+  local -a ordered
+  local p
+  mapfile -t ordered < <(_ordered)
   local live="" restore="" name sessions clients marker
   for p in "${ordered[@]}"; do
     [[ "$p" == "$current" ]] && continue
@@ -118,15 +150,22 @@ _rows() {
   [[ $mode == tt ]] && printf '%s\tno_tmux\t  %s\n' "-" "no tmux"
 }
 
-header="enter attach · ctrl-s pick session · ctrl-x kill · new name + enter starts one
-● has clients · Ns sessions · ↻ down, restorable"
-[[ -n "$current" ]] && header="from: $(basename "$current")    $header"
-
+from=""; [[ -n "$current" ]] && from="from: $(basename "$current")    "
+view=servers
 while true; do
+  if [[ $view == servers ]]; then
+    prompt="socket> "
+    header="${from}enter attach · ctrl-s pick session · ctrl-x kill · ctrl-a all sessions
+● has clients · Ns sessions · ↻ down, restorable · new name + enter starts one"
+  else
+    prompt="session> "
+    header="${from}enter go there · ctrl-x kill session · ctrl-a back to servers
+● attached elsewhere · ▸ you are here · Nw windows"
+  fi
   rows=$(_rows)
   out=$(printf '%s\n' "$rows" | fzf --delimiter=$'\t' --with-nth=3 --no-sort --layout=reverse \
-    --print-query --expect=ctrl-s,ctrl-x --prompt="socket> " --header="$header" \
-    --preview="'$self' --preview {1} {2}" --preview-window=down,60%,border-top)
+    --print-query --expect=ctrl-s,ctrl-x,ctrl-a --prompt="$prompt" --header="$header" \
+    --preview="'$self' --preview {1} {2} {4}" --preview-window=down,60%,border-top)
   rc=$?
   query=$(sed -n 1p <<< "$out")
   key=$(sed -n 2p <<< "$out")
@@ -134,9 +173,14 @@ while true; do
   path=$(cut -f1 <<< "$row")
   kind=$(cut -f2 <<< "$row")
 
+  if [[ $key == ctrl-a ]]; then
+    [[ $view == servers ]] && view=sessions || view=servers
+    continue
+  fi
+
   if [[ -z "$row" ]]; then
     # Nothing matched: a typed name starts a new server (rc 1 = no match, 130 = esc).
-    [[ $rc == 1 && -n "$query" ]] || exit 0
+    [[ $rc == 1 && -n "$query" && $view == servers ]] || exit 0
     if [[ ! "$query" =~ ^[A-Za-z0-9_.-]+$ ]]; then
       echo "Not a socket name: $query (letters, digits, . _ -)"; read -rsn1; continue
     fi
@@ -148,7 +192,20 @@ while true; do
       read -rp "Kill server $(basename "$path") and all its sessions, WITHOUT saving? (y/n) " ok
       [[ "$ok" == y ]] && tmux -S "$path" kill-server
       continue ;;
+    ctrl-x:sess)
+      sn=$(cut -f4 <<< "$row")
+      read -rp "Kill session $(basename "$path"): $sn, WITHOUT saving? (y/n) " ok
+      [[ "$ok" == y ]] && tmux -S "$path" kill-session -t "=$sn"
+      continue ;;
     ctrl-x:*) continue ;;
+    *:sess)
+      sn=$(cut -f4 <<< "$row")
+      # Same server: just switch sessions; another server: move the client.
+      if [[ -n "$current" && "$path" == "$current" ]]; then
+        tmux switch-client -c "$client" -t "=$sn"
+        exit 0
+      fi
+      _go "$path" "tmux -S '$path' attach -t '=$sn'" ;;
     ctrl-s:live)
       session=$(tmux -S "$path" list-sessions -F '#S' | fzf --no-sort --layout=reverse \
         --prompt="$(basename "$path") session> " \
