@@ -150,3 +150,38 @@ claude() {
 }
 
 #}}}: claude
+
+#{{{ aws
+
+# awsp [profile|-]: pick an AWS profile with fzf (or name it), export it, and run
+# `aws sso login` when its session has expired. `awsp -` unsets it. Guarded
+# profiles (same rule as claude-hooks/aws-profile-guard.sh and the prompt: sg-prod*,
+# sg-root*, not *-ro) carry a red ⚠ in the list; the prompt then shows them red.
+awsp() {
+  emulate -L zsh
+  local p=$1
+  if [[ $p == - ]]; then
+    unset AWS_PROFILE
+    echo "AWS_PROFILE unset"
+    return
+  fi
+  if [[ -z $p ]]; then
+    local n
+    p=$(aws configure list-profiles | while read -r n; do
+      if [[ $n == sg-(prod|root)(|-*) && $n != *-ro ]]; then
+        print -r -- $'\e[1;31m'"$n ⚠"$'\e[0m'
+      else
+        print -r -- "$n"
+      fi
+    done | fzf --ansi --height=40% --reverse --prompt='aws profile> ' \
+      --header="current: ${AWS_PROFILE:-default}") || return
+    p=${p% ⚠}
+  fi
+  export AWS_PROFILE=$p
+  if ! aws sts get-caller-identity >/dev/null 2>&1; then
+    echo "awsp: no valid session for $p, logging in"
+    aws sso login --profile "$p"
+  fi
+}
+
+#}}}: aws
