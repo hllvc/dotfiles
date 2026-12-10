@@ -17,6 +17,9 @@ nvim.log
 .claude/skills/sg-manage-secrets
 .claude/skills/sg-update-workflow
 .claude/skills/sg-upgrade-workflow
+.claude/skills/stackguardian-policies
+.claude/skills/tirith
+.claude/skills/synced
 __pycache__/
 
 # Per-worktree agent checklist (see .claude/CLAUDE.md), never committed
