@@ -49,7 +49,8 @@ return {
 		opts = {
 			terminal_cmd = "claude --permission-mode default --model default --effort medium",
 
-			-- Terminal Configuration
+			-- Terminal Configuration. Inside tmux, config() below swaps in the tmux
+			-- pane provider (lua/claude_tmux.lua); elsewhere Claude stays a native split.
 			terminal = {
 				provider = "native",
 				split_width_percentage = 0.40,
@@ -61,6 +62,12 @@ return {
 			},
 		},
 
-		config = true,
+		config = function(_, opts)
+			-- Required here, not in opts: claude_tmux needs claudecode on the runtimepath.
+			if (vim.env.TMUX or "") ~= "" then
+				opts.terminal.provider = require("claude_tmux")
+			end
+			require("claudecode").setup(opts)
+		end,
 	},
 }
