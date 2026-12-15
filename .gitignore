@@ -9,6 +9,10 @@ nvim.log
 # absolute, version-pinned link; managed by homebrew-update/link-skills.sh
 .claude/skills/terminal-browser
 
+# Written by the Dew app (via ~/.agents/skills -> this dir) as an absolute link
+# into its Application Support bundle
+.claude/skills/dew
+
 # Org-synced StackGuardian skills, written by the org sync (via ~/.agents/skills
 # -> this dir); owned by the org, not this repo
 .claude/skills/sg-create-policy
