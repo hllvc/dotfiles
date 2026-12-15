@@ -193,7 +193,8 @@
     "cache-tax@claude-code-mods": true,
     "terminal-browser@terminal-browser": true,
     "tirith@skills-dir": false,
-    "codex@openai-codex": true
+    "codex@openai-codex": true,
+    "cloudflare@cloudflare": true
   },
   "extraKnownMarketplaces": {
     "claude-plugins-official": {
@@ -218,6 +219,12 @@
       "source": {
         "source": "github",
         "repo": "openai/codex-plugin-cc"
+      }
+    },
+    "cloudflare": {
+      "source": {
+        "source": "github",
+        "repo": "cloudflare/skills"
       }
     }
   },
