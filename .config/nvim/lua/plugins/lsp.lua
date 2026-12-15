@@ -1002,6 +1002,11 @@ return {
 				-- gu unified layout, g? help, q closes the tab. ]f/[f work from any pane.
 				map("n", "<leader>ghv", "<cmd>Gitsigns diff<CR>", "Diff Panel (worktree)")
 				map("n", "<leader>ghc", "<cmd>Gitsigns diff --commit HEAD<CR>", "Diff Panel (HEAD commit)")
+				-- Continuous patch view: every changed file's diff in one buffer, like
+				-- `git diff`/delta (unstaged first, then staged; unified layout). ]f/[f
+				-- files, ]c/[c hunks, za folds a file, <CR> opens that file's full diff
+				-- in a new tab, q returns to the review.
+				map("n", "<leader>ghP", "<cmd>Gitsigns diff --patch<CR>", "Diff Patch View")
 				-- Was toggle_deleted (deprecated). Upstream's replacement is per-hunk at the
 				-- cursor rather than a buffer-wide toggle.
 				map("n", "<leader>gt", gs.preview_hunk_inline, "Preview Hunk Inline")
