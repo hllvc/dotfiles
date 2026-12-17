@@ -5,15 +5,17 @@
 # The claude() wrapper loads no MCP servers (allowedMcpServers: []); cmcp
 # builds the same --settings with the named servers allowed instead.
 #
-# Usage: cmcp [-a] [-c] [-l] [-h] <server>... [-- <claude args>]
+# Usage: cmcp [-a] [-c] [-l] [-r] [-h] <server>... [-- <claude args>]
 #        cmcp add|add-json [<claude mcp add flags>] <name> ...
 #        cmcp rm [-s <scope>] <name>
-#   server   a claude.ai connector alias (see -l) or a user-added server name
+#   server   a short alias, any claude.ai connector by name slug (see -l;
+#            "Google Drive" -> google-drive), or a user-added server name
 #   -a       all: every remote server (serverUrl "*") plus every configured
 #            server by name (user scope, this project, .mcp.json)
 #   -c       check only: run `claude mcp list` with the same allowlist
-#   -l       list known connector aliases
-#   -n       print every pickable name (aliases + configured servers), one per line
+#   -l       list short aliases and discovered claude.ai connectors
+#   -r       rediscover claude.ai connectors (also automatic on an unknown name)
+#   -n       print every pickable name (aliases, connectors, configured servers)
 #   -h       help
 #
 # Subcommands (config only, run the bare binary so the empty allowlist from
@@ -27,6 +29,7 @@
 #   cmcp notion slack -- -c     # Notion + Slack, continue last session
 #   cmcp testapi                # user-added server, matched by name
 #   cmcp -c figma               # check what would load
+#   cmcp clickhouse google-drive # any connector, by name slug
 #   cmcp -a                     # everything
 #   cmcp add foo -- npx -y foo-mcp
 #   cmcp add --transport http bar https://example.com/mcp
@@ -57,11 +60,57 @@ usage() {
   awk 'NR > 2 && /^#/ { sub(/^# ?/, ""); print; next } NR > 2 { exit }' "$0"
 }
 
+# Every claude.ai connector, discovered with `claude mcp list` and cached as
+# "<slug>\t<name>\t<url>" lines. The slug is the connector name lowercased
+# with non-alphanumerics folded to "-" ("Google Drive" -> google-drive).
+CACHE="${XDG_CACHE_HOME:-$HOME/.cache}/cmcp/connectors.tsv"
+refreshed=false
+
+slug() {
+  local s="${1,,}"
+  s="$(printf '%s' "$s" | LC_ALL=C sed -E 's/[^a-z0-9]+/-/g; s/^-+|-+$//g')"
+  printf '%s' "$s"
+}
+
+refresh() {
+  local settings line name url tmp
+  echo "cmcp: discovering claude.ai connectors (claude mcp list)…" >&2
+  settings="$("$HOME/.shell/scripts/unloaded/claude-settings.sh" '{"serverUrl":"*"}')"
+  mkdir -p "$(dirname "$CACHE")"
+  tmp="$(mktemp "$CACHE.XXXXXX")"
+  while IFS= read -r line; do
+    [[ "$line" =~ ^claude\.ai\ (.+):\ (https?://[^ ]+)\ -\ (.*)$ ]] || continue
+    name="${BASH_REMATCH[1]}"; url="${BASH_REMATCH[2]}"
+    # Connectors never signed in to can't load; leave them out. Signing in to
+    # one later is picked up by the refresh on an unknown name (or -r).
+    [[ "${BASH_REMATCH[3]}" != *"Needs authentication"* ]] || continue
+    printf '%s\t%s\t%s\n' "$(slug "$name")" "$name" "$url" >>"$tmp"
+  done < <(claude --settings "$settings" mcp list 2>/dev/null || true)
+  if [[ -s "$tmp" ]]; then
+    sort -u "$tmp" -o "$CACHE"
+    rm -f "$tmp"
+  else
+    rm -f "$tmp"
+    echo "cmcp: found no claude.ai connectors; cache left as it was" >&2
+  fi
+  refreshed=true
+}
+
+# URL pattern of a cached connector by slug, empty if none.
+cached_url() {
+  [[ -f "$CACHE" ]] || return 0
+  awk -F '\t' -v s="$1" '$1 == s { print $3 "*"; exit }' "$CACHE"
+}
+
 list() {
   local name
+  [[ -f "$CACHE" ]] || refresh
+  echo "Short aliases:"
   for name in $(printf '%s\n' "${!CONNECTORS[@]}" | sort); do
-    printf '  %-12s %s\n' "$name" "${CONNECTORS[$name]}"
+    printf '  %-20s %s\n' "$name" "${CONNECTORS[$name]}"
   done
+  echo "claude.ai connectors signed in to (cache: $CACHE, refresh with -r):"
+  [[ ! -f "$CACHE" ]] || awk -F '\t' '{ printf "  %-20s %s (%s)\n", $1, $3, $2 }' "$CACHE"
 }
 
 # Names of every configured server: user scope, this project in
@@ -132,7 +181,14 @@ while (( $# )); do
   case "$1" in
     -h|--help) usage; exit 0 ;;
     -l|--list) list; exit 0 ;;
-    -n|--names) { printf '%s\n' "${!CONNECTORS[@]}"; configured; } | sort -u; exit 0 ;;
+    -r|--refresh) refresh; list; exit 0 ;;
+    -n|--names)
+      {
+        printf '%s\n' "${!CONNECTORS[@]}"
+        [[ ! -f "$CACHE" ]] || cut -f 1 "$CACHE"
+        configured
+      } | sort -u
+      exit 0 ;;
     -a|--all) all=true ;;
     -c|--check) check=true ;;
     --) shift; break ;;
@@ -158,8 +214,17 @@ if [[ "$all" == true ]]; then
 fi
 for server in ${servers[@]+"${servers[@]}"}; do
   key="${server,,}"
-  if [[ -n "${CONNECTORS[$key]:-}" ]]; then
-    entries+=("$(jq -cn --arg u "${CONNECTORS[$key]}" '{serverUrl: $u}')")
+  url="${CONNECTORS[$key]:-}"
+  [[ -n "$url" ]] || url="$(cached_url "$(slug "$server")")"
+  # Unknown name that isn't a configured server either: the connector may be
+  # new, so rediscover once before falling back to a plain server name.
+  if [[ -z "$url" && "$refreshed" != true ]] \
+    && ! configured | grep -qxF -- "$server"; then
+    refresh
+    url="$(cached_url "$(slug "$server")")"
+  fi
+  if [[ -n "$url" ]]; then
+    entries+=("$(jq -cn --arg u "$url" '{serverUrl: $u}')")
   elif [[ "$server" =~ ^[A-Za-z0-9_-]+$ ]]; then
     while IFS= read -r entry; do
       entries+=("$entry")
