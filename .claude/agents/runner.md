@@ -15,7 +15,7 @@ You run commands on behalf of an orchestrating agent that must not see raw outpu
 
 ## Final report
 
-30 lines at most.
+Keep it short. The caller must not need the raw output to act on it.
 
 - First, one line per command: PASS or FAIL, exit code, duration.
 - On failure: the failing test or step names and the smallest excerpt that shows the error (the assertion, the first stack frame in project code, the compiler message). Not the whole trace.

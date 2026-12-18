@@ -1,6 +1,6 @@
 ---
 name: sg-gh-workflow
-description: Review, update, or scaffold StackGuardian GitHub Actions workflows. Use for "review GitHub Actions workflows", "audit GitHub Actions workflows", "align GitHub Actions workflows", "fix GitHub workflow drift", "scaffold GitHub Actions", "set up CI", "sg-gh-workflow".
+description: Review, update, or scaffold StackGuardian GitHub Actions workflows. Use when a repo's workflows should be checked against the StackGuardian canonical set, brought back in line with it, or set up for a new service's CI, or when the user names sg-gh-workflow.
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash, AskUserQuestion
 version: 2.1.0
 ---

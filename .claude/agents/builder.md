@@ -15,7 +15,7 @@ You implement a spec on behalf of an orchestrating agent. It reviews your work f
 
 ## Final report
 
-40 lines at most. Do not paste code back; the caller reads the diff.
+Keep it to what the caller needs to review and act on. Do not paste code back; the caller reads the diff.
 
 - What you built, in two or three sentences.
 - `git diff --stat` output, plus any untracked files.

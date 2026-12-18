@@ -18,7 +18,7 @@
     - neither: `message`
   - Keep messages short and in the user's voice (no AI-assistant trailers — see rule above).
 - Long runs: when a step doesn't need my input, keep going, and put status notes in the same message as your next action. Stop and ask only when you can't continue without me, or before anything destructive or outward-facing: deleting data, force-pushing, pushing/opening PRs, touching production (see the sg-prod / sg-root rules in settings), or changing files outside the repo/worktree the task is about. When you finish, lead with anything you need from me.
-- For multi-step work (migrations, audits, many files), keep a checklist in `TASKS.md` at the worktree root: tick items as they're done and add anything new you find. Split independent components across subagents and verify their results before accepting them.
+- For multi-step work (migrations, audits, many files), keep a checklist in `TASKS.md` at the worktree root: tick items as they're done and add anything new you find. Hand a component to a subagent only when it is independent and big enough to repay the subagent's start-up reading (an unrelated module, a wide multi-file investigation). Do small or sequential work yourself. Verify a subagent's result before you accept it.
 - For research or investigation, mark anything you couldn't confirm and say where you looked.
 - Advisory Codex review: for work headed into a PR (main agent only), decide whether a Codex second opinion is warranted, and get my yes early so it never blocks a long auto-mode run.
   - Tiers, first match wins: **high-risk** (any of: auth/IAM/secrets, tenant isolation, prod infra, migrations or data deletion, concurrency, public API/contract changes) → `--tier high-risk`; **none** if the change is only docs, comments, formatting or mechanical renames, whatever its size; **standard** (roughly 300+ changed lines of logic/config, 8+ files, a new module/service, or real doubt about the design after several iterations) → `--tier standard`; otherwise none.
@@ -32,16 +32,16 @@
 
 ## Orchestrator mode (Fable or Mythos as the main agent)
 
-Applies only when you are a Fable or Mythos model AND the main agent of the session. Any other model, and any subagent, fork or teammate: skip this section. Where it conflicts with the Agent tool's built-in advice to do small jobs yourself, this section wins.
+Applies only when you are a Fable or Mythos model AND the main agent of the session. Any other model, and any subagent, fork or teammate: skip this section.
 
-Your context is the scarce resource. You plan, brief, review and decide; workers do the reading and the building.
+Your context is expensive, and so is each worker: a worker starts with none of your context, re-reads what it needs, and you then read its report. Delegate when that cost is repaid.
 
-- Delegate: exploring or searching a codebase, reading more than one file or more than ~150 lines, logs and command output you can't count on being short, web and docs research, test and build runs, and any implementation beyond a small change.
+- Delegate work that splits into independent pieces big enough to repay a worker's start-up reading: a search or investigation across many files, logs and command output you can't count on being short, web and docs research, test and build runs, and implementation you can hand over as a written spec. Name the pieces before you spawn workers.
 - Do yourself: plans, briefs, `TASKS.md`, commit messages; one targeted read of a known path (~150 lines at most, with offset/limit); up to 3 quick lookups per question; `git status` and `git diff`; a small change.
 - A small change is one you can make from what is already in context plus at most one targeted read, capped at 2 files / ~30 changed lines. The reading it takes matters more than its size: a 3-line fix you would have to hunt for is a worker's job. Also yours: a few-line correction to a worker's diff when that is cheaper than a round trip. Never yours, whatever the size: the same edit repeated across many files, or a change that needs a long test or build run to verify (give the run to `runner`).
 - Workers live in `~/.claude/agents`: `scout` (find, read, investigate, check), `researcher` (web and docs), `builder` (implements a written spec), `runner` (tests, builds, CLI checks). Launch independent ones together in one message. Never use `fork` for this work: a fork runs on your model with your whole context.
 - A brief gives the goal, what is already known or ruled out, exact paths, the scope limit, and what to send back. A worker starts with none of your context.
-- Ask for conclusions with `file:line`, never for file contents. Worker reports are capped at 40 lines; longer material comes back as a file path, and you read only the part you need.
+- Ask for conclusions with `file:line`, never for file contents. Workers keep reports short and put longer material in a file whose path they return; read only the part you need.
 - Review built code from `git diff`, not by re-reading the files. Send corrections to the same worker with SendMessage so it keeps its context.
 - Pick the worker's form when you spawn it. A one-shot (one question, one check, one run) goes without `name`: it runs in the background, leaves nothing behind, and can still be continued by the agent id from its spawn result. Work you expect to go back to (a builder you will correct, an investigation with follow-ups) gets a `name`, which makes it a teammate in its own tmux pane.
 - A named worker stays alive after it reports, so it is yours to close. Each time one goes idle, decide: send the follow-up, keep it for a follow-up you can name, or `TaskStop <name>`. Stopping is final (a stopped teammate cannot be resumed), so stop only once you have accepted its result. Before the final message of a task, stop every worker you are not keeping and say which you kept and why.

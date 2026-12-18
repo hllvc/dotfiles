@@ -40,13 +40,13 @@ Extract these values from the output:
 
 ### Step 3: Get Account Information
 
-Read the Epic account ID from legendary's config:
+Read only the two fields you need from legendary's config. The file also holds session data, so do not print it whole:
 
 ```bash
-cat ~/.config/legendary/user.json
+jq -r '.account_id, .displayName' ~/.config/legendary/user.json
 ```
 
-Extract `account_id` from the JSON.
+The first line is `account_id`, the second `displayName`.
 
 ### Step 4: Locate the .ovt File
 

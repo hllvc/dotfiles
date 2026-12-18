@@ -21,4 +21,4 @@ You research on behalf of an orchestrating agent that will act on your answer. I
 - Lead with the answer and how sure you are.
 - Then the supporting facts, each with its source URL (or `path:line`) and the version it applies to.
 - Separate what you confirmed from what you inferred, and list what you could not confirm and where you looked.
-- 40 lines at most. If the caller needs more than fits, write it to the file the brief names, or to a new file under `${TMPDIR:-/tmp}` if it names none, and return the path with a short summary.
+- Keep it to what the caller needs to decide. Put longer material in the file the brief names, or to a new file under `${TMPDIR:-/tmp}` if it names none, and return the path with a short summary.

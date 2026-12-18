@@ -1,6 +1,6 @@
 ---
 name: sg-makefile
-description: Review, update, or scaffold StackGuardian-style Makefiles for Docker build/deploy workflows. Use for "review makefile", "audit makefile", "fix makefile drift", "update makefile", "create makefile", "generate makefile", "scaffold makefile", "sg-makefile".
+description: Review, update, or scaffold StackGuardian-style Makefiles for Docker build/deploy workflows. Use when a Makefile should be checked against the StackGuardian conventions, brought back in line with them, or created for a new Lambda/ECS service or workflow-step container, or when the user names sg-makefile.
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash, AskUserQuestion
 version: 2.0.0
 ---
