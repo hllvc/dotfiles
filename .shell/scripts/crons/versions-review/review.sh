@@ -99,7 +99,8 @@ fi
 # .claude/settings.json is also ~/.claude/settings.json: tmux, aws, …) can't
 # reach a run that reads untrusted changelogs; --tools leaves no tool that
 # writes. The prompt comes on stdin: --allowedTools is variadic and would
-# swallow a prompt argument.
+# swallow a prompt argument. Both lists go in as one comma-joined value:
+# since 2.1.333 some lists given as several values stop the launch.
 #   _claude <model> <budget-usd> <timeout-s> <out.json> [flags…] <<<"$prompt"
 _claude() {
   local model="$1" budget="$2" secs="$3" out="$4"
@@ -107,9 +108,9 @@ _claude() {
   (cd "$REPO" && /usr/bin/timeout "$secs" "$CLAUDE" -p --model "$model" \
     --max-budget-usd "$budget" --output-format json "$@" \
     --restricted --strict-mcp-config \
-    --tools Read Grep Glob WebFetch Bash \
+    --tools "Read,Grep,Glob,WebFetch,Bash" \
     --add-dir "${READ_DIRS[@]}" \
-    --allowedTools "${READ_TOOLS[@]}") >"$out" 2>>"$LOG_DIR/claude.err"
+    --allowedTools "$(IFS=,; echo "${READ_TOOLS[*]}")") >"$out" 2>>"$LOG_DIR/claude.err"
 }
 
 _cache_file() {
