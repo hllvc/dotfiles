@@ -1,6 +1,6 @@
 #compdef cmcp.sh
 # cmcp (~/.shell/scripts/cmcp.sh): flags, the connector aliases defined in the
-# script itself, and MCP servers configured for Claude Code (user scope, this
+# script itself, defaults after -x, and MCP servers configured for Claude Code (user scope, this
 # project in ~/.claude.json, and the project's .mcp.json). After `--` the words
 # belong to claude, which has no completion, so only files are offered.
 # Subcommands: add/add-json take free-form claude flags (files only); rm
@@ -29,8 +29,18 @@ _cmcp() {
     fi
   fi
 
+  if [[ $words[CURRENT-1] == (-x|--exclude) ]]; then
+    local -a defs=(${(f)"$($script -d 2>/dev/null)"})
+    (( $#defs )) && _describe -t defaults 'default server' defs
+    return
+  fi
+
   if [[ $PREFIX == -* ]]; then
     local -a opts=(
+      '-0:no defaults, only the servers named'
+      '-x:leave out a default server'
+      '-d:print the servers this would load'
+      '-p:print the --settings JSON'
       '-a:all remote and configured servers'
       '-c:check only, via claude mcp list'
       '-l:list connector aliases'

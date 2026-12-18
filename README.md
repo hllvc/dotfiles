@@ -315,11 +315,12 @@ repo's `.claude/skills`, so the link lands in the working tree. It's listed in
 both `.gitignore` and `.stow-local-ignore`: keep both entries, or the next
 `dotctl stow` aborts again.
 
-#### MCP servers — off by default, on per session
+#### MCP servers — a default set, changed per session
 
-`allowedMcpServers: []` blocks every MCP server (user-added, plugin, and
-claude.ai connectors). Allowlist entries merge across settings sources, so a
-single session can opt servers back in without touching `settings.json`:
+`allowedMcpServers` decides which MCP servers (user-added, plugin, and
+claude.ai connectors) a session loads. Allowlist entries merge across settings
+sources, so each launch passes its own list with `--settings` and
+`settings.json` never changes:
 
 ```bash
 # claude.ai connectors match by URL (their names contain spaces/dots,
@@ -330,16 +331,17 @@ claude --settings '{"allowedMcpServers":[{"serverUrl":"https://mcp.notion.com/*"
 claude --settings '{"allowedMcpServers":[{"serverName":"testapi"}]}'
 ```
 
-`cmcp` (`.shell/scripts/cmcp.sh`) wraps this: `cmcp notion slack` opens a session
-with just those, `cmcp -c figma` checks what would load, `cmcp -l` lists aliases.
-`claude mcp list` accepts the same `--settings` flag to check what would load.
+`cmcp` (`.shell/scripts/cmcp.sh`) builds that list. Its `DEFAULTS` array holds
+the servers every session gets, and the `claude()` wrapper takes its settings
+from `cmcp -p`. `cmcp notion` adds to the defaults, `cmcp -x slack` drops one,
+`cmcp -0 figma` loads only the named servers, and `cmcp -d` prints what a
+command line would load. `cmcp -c` checks with `claude mcp list`, and `cmcp -l`
+lists aliases and the claude.ai connectors you're signed in to. Changing the set
+means restarting the session. `prefix+C-p` in tmux does that in place.
 Register servers with `cmcp add` / `cmcp add-json` (user scope unless `-s` is
-given) and remove them with `cmcp rm`: `claude mcp add` through the `claude()`
+given) and remove them with `cmcp rm`. `claude mcp add` through the `claude()`
 wrapper fails with "not allowed by enterprise policy", because the wrapper's
-empty allowlist applies to it too.
-Connector URLs: Notion `mcp.notion.com`, Slack `mcp.slack.com`, Fathom
-`api.fathom.ai`, PostHog `mcp.posthog.com`, Figma `mcp.figma.com`, Excalidraw
-`mcp.excalidraw.com`, Claude Docs `api.anthropic.com/v1/pages`.
+allowlist applies to it too.
 
 Don't re-add `disableClaudeAiConnectors: true` — any source setting it to
 `true` wins, so no per-session flag can turn connectors back on.

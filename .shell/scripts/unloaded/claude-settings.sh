@@ -5,7 +5,8 @@
 #
 # Usage: claude-settings.sh [<allowlist entry JSON>...]
 #   No entries: allowedMcpServers is [], so the session loads no MCP servers.
-#   Entries:    only those servers are allowed (cmcp builds them).
+#   Entries:    only those servers are allowed (cmcp builds them, defaults
+#               included; the claude() wrapper calls this bare only if cmcp fails).
 #
 # Pins model/effort so every launch opens on opus/medium, whatever a /model
 # switch last saved to ~/.claude/settings.json (--settings outranks it; an

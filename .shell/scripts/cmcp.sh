@@ -1,35 +1,44 @@
 #!/usr/bin/env bash
 #
-# cmcp — start Claude Code with selected MCP servers opted in for one session.
+# cmcp — start Claude Code with the default MCP servers plus any named ones.
 #
-# The claude() wrapper loads no MCP servers (allowedMcpServers: []); cmcp
-# builds the same --settings with the named servers allowed instead.
+# The claude() wrapper takes its --settings from `cmcp -p`, so a plain `claude`
+# loads DEFAULTS (below). cmcp adds named servers on top, -x leaves defaults
+# out, -0 drops them all. Changing the set means restarting the session.
 #
-# Usage: cmcp [-a] [-c] [-l] [-r] [-h] <server>... [-- <claude args>]
+# Usage: cmcp [-0] [-x <server>]... [-a] [-c] [-d] [-p] <server>... [-- <claude args>]
+#        cmcp -l | -n | -r | -h
 #        cmcp add|add-json [<claude mcp add flags>] <name> ...
 #        cmcp rm [-s <scope>] <name>
 #   server   a short alias, any claude.ai connector by name slug (see -l;
 #            "Google Drive" -> google-drive), or a user-added server name
+#   -0       no defaults: only the servers named
+#   -x name  leave out a default (repeatable; a name or pattern from -d)
 #   -a       all: every remote server (serverUrl "*") plus every configured
 #            server by name (user scope, this project, .mcp.json)
 #   -c       check only: run `claude mcp list` with the same allowlist
+#   -d       print the server names this command line would load
+#   -p       print the --settings JSON (what the claude() wrapper uses)
 #   -l       list short aliases and discovered claude.ai connectors
 #   -r       rediscover claude.ai connectors (also automatic on an unknown name)
 #   -n       print every pickable name (aliases, connectors, configured servers)
 #   -h       help
 #
-# Subcommands (config only, run the bare binary so the empty allowlist from
-# the claude() wrapper doesn't reject them as "enterprise policy"):
+# Subcommands (config only, run the bare binary so the allowlist from the
+# claude() wrapper doesn't reject them as "enterprise policy"):
 #   add        claude mcp add, user scope unless -s/--scope is given
 #   add-json   claude mcp add-json, same scope default
 #   rm         claude mcp remove
 #
 # Examples:
-#   cmcp notion                 # Notion connector only
-#   cmcp notion slack -- -c     # Notion + Slack, continue last session
-#   cmcp testapi                # user-added server, matched by name
+#   cmcp                        # defaults only (same as plain claude)
+#   cmcp notion                 # defaults + Notion
+#   cmcp notion -- -c           # defaults + Notion, continue last session
+#   cmcp -0 figma               # Figma only
+#   cmcp -x slack -x gmail      # defaults without Slack and Gmail
+#   cmcp -x 'StackGuardian-*'   # defaults without the StackGuardian orgs
 #   cmcp -c figma               # check what would load
-#   cmcp clickhouse google-drive # any connector, by name slug
+#   cmcp -d                     # print the defaults
 #   cmcp -a                     # everything
 #   cmcp add foo -- npx -y foo-mcp
 #   cmcp add --transport http bar https://example.com/mcp
@@ -54,6 +63,15 @@ declare -A CONNECTORS=(
   [gslides]="https://slidesmcp.googleapis.com/*"
   [gmail]="https://gmailmcp.googleapis.com/*"
   [jam]="https://mcp.jam.dev/*"
+)
+
+# Loaded in every session (the claude() wrapper and cmcp) unless -0 or -x.
+# Names as `cmcp -n` prints them; a * pattern matches configured server names.
+# A default that is signed out or no longer configured is skipped with a note.
+DEFAULTS=(
+  claude-docs microsoft-365 slack gmail
+  fathom granola meetings clickhouse
+  linear-server dew 'StackGuardian-*'
 )
 
 usage() {
@@ -153,6 +171,53 @@ name_entries() {
   [[ -z "$url" ]] || jq -cn --arg u "$url" '{serverUrl: $u}'
 }
 
+# Default names with patterns expanded against configured servers.
+default_names() {
+  local d n
+  local -a conf
+  mapfile -t conf < <(configured | sort -u)
+  for d in "${DEFAULTS[@]}"; do
+    if [[ "$d" == *'*'* ]]; then
+      for n in ${conf[@]+"${conf[@]}"}; do
+        [[ "$n" == $d ]] && printf '%s\n' "$n"
+      done
+    else
+      printf '%s\n' "$d"
+    fi
+  done
+}
+
+# Append the allowlist entries for one server to entries[]. A default (second
+# arg "default") that resolves to nothing is skipped with a note instead of
+# failing, and only rebuilds the connector cache when there is none yet.
+resolve() {
+  local server="$1" mode="${2:-}" url entry known=false
+  url="${CONNECTORS[${server,,}]:-}"
+  [[ -n "$url" ]] || url="$(cached_url "$(slug "$server")")"
+  configured | grep -qxF -- "$server" && known=true
+  # Unknown name that isn't a configured server either: the connector may be
+  # new, so rediscover once before falling back to a plain server name.
+  if [[ -z "$url" && "$known" != true && "$refreshed" != true ]] \
+    && [[ "$mode" != default || ! -f "$CACHE" ]]; then
+    refresh
+    url="$(cached_url "$(slug "$server")")"
+  fi
+  if [[ -n "$url" ]]; then
+    entries+=("$(jq -cn --arg u "$url" '{serverUrl: $u}')")
+    names+=("$server")
+  elif [[ "$mode" == default && "$known" != true ]]; then
+    echo "cmcp: default '$server' is not signed in or configured; skipped" >&2
+  elif [[ "$server" =~ ^[A-Za-z0-9_-]+$ ]]; then
+    while IFS= read -r entry; do
+      entries+=("$entry")
+    done < <(name_entries "$server")
+    names+=("$server")
+  else
+    echo "cmcp: '$server' is not a known connector (see -l) or a valid server name" >&2
+    exit 1
+  fi
+}
+
 # Config-only subcommands go straight to the binary (no --settings).
 has_scope() {
   local a
@@ -176,7 +241,10 @@ esac
 
 all=false
 check=false
+mode=run
+nodefaults=false
 servers=()
+excludes=()
 while (( $# )); do
   case "$1" in
     -h|--help) usage; exit 0 ;;
@@ -189,8 +257,14 @@ while (( $# )); do
         configured
       } | sort -u
       exit 0 ;;
+    -0|--no-defaults) nodefaults=true ;;
+    -x|--exclude)
+      [[ -n "${2:-}" ]] || { echo "cmcp: -x needs a server name" >&2; exit 1; }
+      excludes+=("$2"); shift ;;
     -a|--all) all=true ;;
     -c|--check) check=true ;;
+    -d|--defaults) mode=names ;;
+    -p|--print-settings) mode=settings ;;
     --) shift; break ;;
     -*) echo "cmcp: unknown option: $1" >&2; usage >&2; exit 1 ;;
     *) servers+=("$1") ;;
@@ -198,13 +272,25 @@ while (( $# )); do
   shift
 done
 
-if (( ${#servers[@]} == 0 )) && [[ "$all" != true ]]; then
-  echo "cmcp: name at least one server" >&2
-  usage >&2
-  exit 1
-fi
-
 entries=()
+names=()
+if [[ "$nodefaults" != true ]]; then
+  mapfile -t defaults < <(default_names)
+  for x in ${excludes[@]+"${excludes[@]}"}; do
+    hit=false
+    for name in ${defaults[@]+"${defaults[@]}"}; do
+      [[ "${name,,}" != ${x,,} ]] || hit=true
+    done
+    [[ "$hit" == true ]] || echo "cmcp: -x '$x' matches no default (see -d)" >&2
+  done
+  for name in ${defaults[@]+"${defaults[@]}"}; do
+    skip=false
+    for x in ${excludes[@]+"${excludes[@]}"}; do
+      [[ "${name,,}" != ${x,,} ]] || skip=true
+    done
+    [[ "$skip" == true ]] || resolve "$name" default
+  done
+fi
 if [[ "$all" == true ]]; then
   entries+=('{"serverUrl":"*"}')
   while IFS= read -r name; do
@@ -213,29 +299,21 @@ if [[ "$all" == true ]]; then
   done < <(configured | sort -u)
 fi
 for server in ${servers[@]+"${servers[@]}"}; do
-  key="${server,,}"
-  url="${CONNECTORS[$key]:-}"
-  [[ -n "$url" ]] || url="$(cached_url "$(slug "$server")")"
-  # Unknown name that isn't a configured server either: the connector may be
-  # new, so rediscover once before falling back to a plain server name.
-  if [[ -z "$url" && "$refreshed" != true ]] \
-    && ! configured | grep -qxF -- "$server"; then
-    refresh
-    url="$(cached_url "$(slug "$server")")"
-  fi
-  if [[ -n "$url" ]]; then
-    entries+=("$(jq -cn --arg u "$url" '{serverUrl: $u}')")
-  elif [[ "$server" =~ ^[A-Za-z0-9_-]+$ ]]; then
-    while IFS= read -r entry; do
-      entries+=("$entry")
-    done < <(name_entries "$server")
-  else
-    echo "cmcp: '$server' is not a known connector (see -l) or a valid server name" >&2
-    exit 1
-  fi
+  resolve "$server"
 done
 
-settings="$("$HOME/.shell/scripts/unloaded/claude-settings.sh" "${entries[@]}")"
+if [[ "$mode" == names ]]; then
+  [[ "$all" != true ]] || echo "-a (every server)"
+  (( ${#names[@]} == 0 )) || printf '%s\n' "${names[@]}" | awk '!seen[$0]++'
+  exit 0
+fi
+
+settings="$("$HOME/.shell/scripts/unloaded/claude-settings.sh" ${entries[@]+"${entries[@]}"})"
+
+if [[ "$mode" == settings ]]; then
+  printf '%s\n' "$settings"
+  exit 0
+fi
 
 if [[ "$check" == true ]]; then
   exec claude --settings "$settings" mcp list
@@ -243,8 +321,14 @@ fi
 
 # Record what this session was started with, for claude-pane.sh (prefix+C-r):
 # exec keeps this pid, and the start time guards against pid reuse.
-args_used="${servers[*]-}"
-[[ "$all" != true ]] || args_used="-a $args_used"
+# Shell-quoted, so a -x pattern survives being typed back in.
+used=()
+[[ "$nodefaults" != true ]] || used+=(-0)
+for x in ${excludes[@]+"${excludes[@]}"}; do used+=(-x "$x"); done
+[[ "$all" != true ]] || used+=(-a)
+used+=(${servers[@]+"${servers[@]}"})
+args_used=
+for a in ${used[@]+"${used[@]}"}; do args_used+="$(printf '%q' "$a") "; done
 # Third line: the claude args after --, shell-quoted, minus the session pick
 # (claude-pane.sh adds its own --resume <id>), e.g. --plugin-dir <path>.
 extra=()
