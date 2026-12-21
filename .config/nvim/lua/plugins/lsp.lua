@@ -95,7 +95,8 @@ end
 -- Service + ConfigMap file had each document failing the other's schema (and yannh's
 -- all.json, a oneOf over every definition, fails each document with "matches multiple
 -- schemas"). When a file needs more than one, merge them into a local schema that
--- dispatches on each document's own kind/apiVersion.
+-- dispatches on each document's own kind/apiVersion. schema-companion's own
+-- per-document schemaSequence is bypassed on purpose; see kubernetes_source.
 local K8S_VERSION = "master"
 
 ---@param schemas table[] matched schemas, named "<Kind>@<apiVersion>[ [<k8s version>]]"
@@ -138,7 +139,12 @@ local function kubernetes_source(matcher)
 			for _, schema in ipairs(matcher:match(ctx, bufnr)) do
 				if not seen[schema.uri] then
 					seen[schema.uri] = true
-					table.insert(schemas, schema)
+					-- schema-companion tags matches per document (_document/_count) and its
+					-- yaml adapter then swaps in a schemaSequence wrapper; drop the tags so
+					-- this one schema, or the dispatch below, covers every document.
+					local copy = vim.deepcopy(schema)
+					copy._document, copy._count = nil, nil
+					table.insert(schemas, copy)
 				end
 			end
 			if #schemas <= 1 then
@@ -368,7 +374,7 @@ return {
 			"mason-org/mason-lspconfig.nvim",
 			"hrsh7th/cmp-nvim-lsp",
 			"b0o/schemastore.nvim",
-			{ "cenk1cenk2/schema-companion.nvim", dependencies = { "nvim-lua/plenary.nvim" }, opts = {} },
+			{ "cenk1cenk2/schema-companion.nvim", opts = {} },
 		},
 		keys = {
 			{
@@ -593,6 +599,7 @@ return {
 									kubernetes_source(
 										companion.sources.matchers.kubernetes.setup({ version = K8S_VERSION })
 									),
+									companion.sources.matchers.helm_values.setup(),
 									companion.sources.lsp.setup(),
 									companion.sources.none.setup(),
 								},

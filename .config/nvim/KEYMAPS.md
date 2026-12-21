@@ -390,7 +390,7 @@ day, when the oldest inbox item is more than 5 days old.
 | copilot.lua        | Inline suggestions                                                                   |
 | vim-tmux-navigator | Unified split/pane movement                                                          |
 | vim-zoom           | Maximize a split                                                                     |
-| plenary.nvim       | Lua stdlib, a dependency of Telescope, schema-companion, typescript-tools and others |
+| plenary.nvim       | Lua stdlib, a dependency of Telescope, typescript-tools and others                   |
 
 ---
 
