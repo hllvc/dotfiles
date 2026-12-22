@@ -21,8 +21,8 @@ readonly REPO_ROOT="$(git -C "$SCRIPT_DIR" rev-parse --show-toplevel 2>/dev/null
 readonly DOTCTL="$REPO_ROOT/dotctl"
 readonly CORE="$SCRIPT_DIR/lib/brew-upgrade.sh"
 readonly REVIEW="$SCRIPT_DIR/crons/versions-review/review.sh"
-readonly LAZY_LOCK=.config/nvim/lazy-lock.json
-readonly MASON_LOCK=.config/nvim/mason-lock.json
+readonly LAZY_LOCKFILE=.config/nvim/lazy-lock.json
+readonly MASON_LOCKFILE=.config/nvim/mason-lock.json
 
 _usage() {
   sed -n '3,/^$/s/^# \{0,1\}//p' "${BASH_SOURCE[0]}"
@@ -102,7 +102,7 @@ _commit_lock() {
 
 # One step of lib/nvim-update.lua; fails when any part of the step failed.
 _nvim_update() {
-  NVIM_UPDATE="$1" MASON_LOCK="$REPO_ROOT/$MASON_LOCK" \
+  NVIM_UPDATE="$1" MASON_LOCK="$REPO_ROOT/$MASON_LOCKFILE" \
     nvim --headless -c "luafile $SCRIPT_DIR/lib/nvim-update.lua"
 }
 
@@ -113,25 +113,25 @@ _nvim_update() {
 # commits what did change, since a lock left dirty would block every later run.
 _nvim_plugins() {
   local why rc=0
-  if why="$(_lock_blocked "$LAZY_LOCK")"; then
+  if why="$(_lock_blocked "$LAZY_LOCKFILE")"; then
     echo "skipped: $why"
     return 0
   fi
   _nvim_update plugins || rc=1
   _nvim_update parsers || rc=1
   echo
-  _commit_lock "$LAZY_LOCK" commit "feat: nvim — plugin updates" || rc=1
+  _commit_lock "$LAZY_LOCKFILE" commit "feat: nvim — plugin updates" || rc=1
   return "$rc"
 }
 
 _nvim_mason() {
   local why rc=0
-  if why="$(_lock_blocked "$MASON_LOCK")"; then
+  if why="$(_lock_blocked "$MASON_LOCKFILE")"; then
     echo "skipped: $why"
     return 0
   fi
   _nvim_update mason || rc=1
-  _commit_lock "$MASON_LOCK" version "feat: nvim — mason updates" || rc=1
+  _commit_lock "$MASON_LOCKFILE" version "feat: nvim — mason updates" || rc=1
   return "$rc"
 }
 
