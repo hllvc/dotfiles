@@ -10,7 +10,9 @@
 #
 # Pins model/effort so every launch opens on opus/medium, whatever a /model
 # switch last saved to ~/.claude/settings.json (--settings outranks it; an
-# explicit --model on the command line still wins).
+# explicit --model on the command line still wins). The model alone doesn't cover
+# resumed sessions, which keep the model they last ran on: ANTHROPIC_MODEL in
+# ~/.claude/settings.json (env) does, for direct launches of the binary too.
 #
 # Also routes non-repo sessions on a side (~/.repos/<side> root or anywhere
 # under its 00-artifacts, nested repos included) to that side's memory store.

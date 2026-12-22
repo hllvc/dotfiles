@@ -175,7 +175,7 @@ Scheduled user-level jobs live under `.shell/scripts/crons/<name>/` and are inst
 - `./dotctl versions`: tested vs installed per tool, the triage state, and where to read the changes.
 - `./dotctl versions accept <tool>`: record the installed version and sync the in-file copies (`.tmux.conf` `@target_version`, nvim `init.lua` and README).
 - **Brew pins**: tmux, neovim and fzf are `brew pin`ned. The `pin` column sets what the homebrew-update cron may still apply on its own (`patch`, `minor`, or nothing with `exact`); bigger upgrades are held until `./dotctl versions upgrade <tool>`. `brewup` applies these levels on manual upgrades (a plain `brew upgrade` just skips pinned formulae). `./dotctl versions pins` (also run by `dotctl all`) makes brew match the column.
-- **Daily review** (`com.hllvc.versions-review`, 10:30, `.shell/scripts/crons/versions-review/`): for each `review=auto`/`strict` tool that drifted or has a held upgrade, Claude Haiku classifies every change in the range twice (kind: fix/docs/internal/performance/feature/default-change/removal/deprecation, and whether the config uses that area), with read-only tools, capped by budget and time. A fixed rule in `review.sh` decides: no config impact only if **both** runs read the full range and every change is a fix/docs/internal/performance change or a feature in an area the config doesn't use. Any default change, removal or deprecation, a feature in a used area, or the runs disagreeing means review.
+- **Daily review** (`com.hllvc.versions-review`, 10:30, `.shell/scripts/crons/versions-review/`): for each `review=auto`/`strict` tool that drifted or has a held upgrade, Claude Opus classifies every change in the range twice (kind: fix/docs/internal/performance/feature/default-change/removal/deprecation, and whether the config uses that area), with read-only tools, capped by budget and time. A fixed rule in `review.sh` decides: no config impact only if **both** runs read the full range and every change is a fix/docs/internal/performance change or a feature in an area the config doesn't use. Any default change, removal or deprecation, a feature in a used area, or the runs disagreeing means review.
   - *No config impact*: `.versions` is bumped and committed (`fix: versions — <tool> <version>, no config impact`), silently. If that's blocked (not on `main`, uncommitted edits in those files, signing failed), you get one quiet note, the next run retries, and `./dotctl versions accept --triaged` does it by hand.
   - *Needs review or unsure*: Claude Opus drafts a plan in a session that waits in a window of the `updates` tmux session (personal socket), named `<tool> <from>→<to>`, and a "Plan ready" notification opens it. Accepting the tool closes the window (unless you accept from inside it; then it closes when Claude exits).
   - A held upgrade with no impact gets a "safe to upgrade" note; it is never upgraded automatically.
@@ -198,7 +198,7 @@ brewup, or the 10:30 agent
 tool differs from the version in .versions?
         │
    ┌────┴──────────────────────────────┐
-   no                                  yes → two Haiku runs classify the changes
+   no                                  yes → two Opus runs classify the changes
    └─ nothing happens                         │
                                    ┌──────────┴─────────────┐
                             all harmless              anything else, a strict tool,
@@ -266,7 +266,7 @@ Two more hooks back up the orchestrator rules in `.claude/CLAUDE.md`. Both stay 
 
 #### Session model/effort switches and git
 
-`~/.claude/settings.json` is a symlink into this repo, and Claude Code writes the `/model` picker's choice (`model`, `effortLevel`, `modelSettings`) back to it and reorders top-level keys when it does. A git clean filter (`.gitattributes` → `.shell/scripts/git-filters/claude-settings-clean.sh`, registered in repo config by `./dotctl stow`, checked by `./dotctl doctor`) restores those three keys and the top-level key order from `HEAD` whenever git reads the file (`add`, `commit -a`, `status`, `diff`). Only what goes into git is filtered; the file on disk, which Claude Code reads, keeps the session values, so new sessions start with them. For a one-off model that doesn't touch the file at all, start with `claude --model <name>`.
+`~/.claude/settings.json` is a symlink into this repo, and Claude Code writes the `/model` picker's choice (`model`, `effortLevel`, `modelSettings`) back to it and reorders top-level keys when it does. A git clean filter (`.gitattributes` → `.shell/scripts/git-filters/claude-settings-clean.sh`, registered in repo config by `./dotctl stow`, checked by `./dotctl doctor`) restores those three keys and the top-level key order from `HEAD` whenever git reads the file (`add`, `commit -a`, `status`, `diff`). Only what goes into git is filtered; the file on disk, which Claude Code reads, keeps the session values. The saved `model` doesn't carry over to new sessions, though: `env.ANTHROPIC_MODEL` is `opus` (the alias, so always the latest), which outranks it for every launch, resumed sessions and direct runs of the binary included. An explicit `--model` still wins. For a one-off model that doesn't touch the file at all, start with `claude --model <name>`.
 
 | Situation | Committed | On disk |
 |---|---|---|
@@ -277,7 +277,8 @@ Two more hooks back up the orchestrator rules in `.claude/CLAUDE.md`. Both stay 
 Changing a default on purpose (the filter would otherwise drop it silently):
 
 ```sh
-# set model / effortLevel / modelSettings to what you want, then
+# set model / effortLevel / modelSettings to what you want (for the model, also
+# env.ANTHROPIC_MODEL here and the pin in claude-settings.sh), then
 git -c filter.claude-settings.clean=cat add .claude/settings.json
 git diff --cached        # the bypass stages the file as-is: check for leftover session values and key reshuffles
 git commit -m "fix: claude — default to <model>"

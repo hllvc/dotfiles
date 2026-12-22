@@ -47,7 +47,7 @@ return {
 		},
 
 		opts = {
-			terminal_cmd = "claude --permission-mode default --model default --effort medium",
+			terminal_cmd = "claude --permission-mode default --model opus --effort medium",
 
 			-- Terminal Configuration. Inside tmux, config() below swaps in the tmux
 			-- pane provider (lua/claude_tmux.lua); elsewhere Claude stays a native split.

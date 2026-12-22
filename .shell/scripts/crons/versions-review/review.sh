@@ -56,8 +56,9 @@ readonly CLAUDE="${VERSIONS_REVIEW_CLAUDE:-$HOME/.local/bin/claude}"
 # dotctl and updates.sh read these too.
 export VERSIONS_REVIEW_REPO="$REPO" VERSIONS_REVIEW_CACHE="$CACHE"
 
-readonly TRIAGE_MODEL=claude-haiku-5-5 TRIAGE_BUDGET=0.25 TRIAGE_TIMEOUT=300
-readonly PLAN_MODEL=claude-opus-5-5 PLAN_BUDGET=3 PLAN_TIMEOUT=900
+# The alias, not a pinned id, so runs follow the latest Opus.
+readonly TRIAGE_MODEL=opus TRIAGE_BUDGET=2 TRIAGE_TIMEOUT=600
+readonly PLAN_MODEL=opus PLAN_BUDGET=3 PLAN_TIMEOUT=900
 # Both runs only look: fetched changelogs are untrusted input, so nothing that
 # writes is allowed. --add-dir opens the places changes live outside the repo.
 readonly READ_TOOLS=(Read Grep Glob WebFetch
@@ -209,7 +210,7 @@ _rule() {
       else "review" end' "$1" 2>/dev/null || echo unsure
 }
 
-# Two Haiku runs classify the changes in tool from → to; the rule turns each
+# Two triage runs classify the changes in tool from → to; the rule turns each
 # into a verdict, and only two `ignore`s make an ignore — one lenient run can't
 # wave an update through. Disagreement is review. Stored in the cache.
 _triage() {
