@@ -48,7 +48,7 @@ nvim/
 ## Features
 
 - **Plugin manager** - lazy.nvim with lockfile
-- **LSP** - TypeScript (typescript-tools), Python, Go, Terraform, Helm, YAML, JSON, Lua, Markdown, ESLint, GitHub Actions (`gh_actions_ls`); Rust off
+- **LSP** - TypeScript (typescript-tools), Python, Terraform, Helm, YAML, JSON, Lua, Markdown, ESLint, GitHub Actions (`gh_actions_ls`); Rust off
 - **Kubernetes** - manifests validated against their kind's schema, CRDs included
   (schema-companion; `<leader>cs` to pick one by hand); Helm charts detected only
   beside a `Chart.yaml`, values validated against the chart's `values.schema.json`
