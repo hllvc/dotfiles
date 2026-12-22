@@ -70,6 +70,9 @@ _nvim_plugins() {
   before="$(git -C "$REPO_ROOT" rev-parse HEAD)"
   # sync = install missing + clean removed + update; the bang waits for it.
   nvim --headless "+Lazy! sync" +qa || return 1
+  # :TSUpdate (nvim-treesitter's build) is async and +qa kills it before the
+  # parsers compile, leaving queries newer than the parsers. Update and wait.
+  nvim --headless -c 'lua require("nvim-treesitter").update():wait(300000)' +qa || return 1
   echo
 
   if [[ -z "$(git -C "$REPO_ROOT" status --porcelain -- "$lock")" ]]; then
