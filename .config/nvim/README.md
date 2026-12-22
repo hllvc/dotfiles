@@ -41,7 +41,8 @@ nvim/
 ├── linters/           # nvim-lint config files (zizmor.yml)
 ├── syntax/            # Extra syntax files (terraform-vars.vim)
 ├── spell/             # Spell files
-└── lazy-lock.json     # Plugin version lockfile
+├── lazy-lock.json     # Plugin version lockfile
+└── mason-lock.json    # Installed Mason package versions (written by brewup)
 ```
 
 ## Features

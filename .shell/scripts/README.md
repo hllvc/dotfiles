@@ -13,7 +13,7 @@ Custom shell scripts. `.zshrc` wires them up at shell start:
 | Directory | Description |
 |-----------|-------------|
 | [`functions/`](functions/) | Scripts sourced as shell functions (can `cd`): `sw`, `gbare` |
-| [`lib/`](lib/) | Shared helpers, not commands: `worktree.sh` is sourced by `sw`/`gbare`; `brew-upgrade.sh` is run by `brewup` and the homebrew-update cron |
+| [`lib/`](lib/) | Shared helpers, not commands: `worktree.sh` is sourced by `sw`/`gbare`; `brew-upgrade.sh` is run by `brewup` and the homebrew-update cron; `nvim-update.lua` is the headless nvim update steps `brewup` runs |
 | [`init/`](init/) | Startup and initialization scripts |
 | [`claude-hooks/`](claude-hooks/) | Claude Code hooks registered in `.claude/settings.json` (not commands): `aws-profile-guard.sh` asks before any command uses a production AWS profile; `context-meter.sh` tells an orchestrating lead when it is reading too much itself; `teammate-sweep.sh` has a lead stop idle named workers at turn end. `tmux-waiting.sh` marks a main session's tmux window busy (blinking `:`) or waiting on you (bold yellow number, a 10 s flash); formats in `.tmux.conf`. Each has its test cases |
 | [`tmux/`](tmux/) | Tmux helper scripts (popups, session and window helpers) |
@@ -25,7 +25,7 @@ Custom shell scripts. `.zshrc` wires them up at shell start:
 
 | Script | Description |
 |--------|-------------|
-| `brewup.sh` | The manual Homebrew upgrade (`brewup`): `brew update`, brew pins and pin-level upgrades (`dotctl versions pins`/`auto`), `brew upgrade --greedy` (formulae and every cask), `autoremove` + `cleanup -s`, cask-shipped Claude skill links, a Lazy plugin sync for nvim plus a waited treesitter parser update (the changed `lazy-lock.json` committed on its own as `feat: nvim — plugin updates`, so `nvim-plugins` drift is triaged too), then a report of tools off their tested version in `.versions` and an immediate triage of them. `brewup -n` previews without installing. The upgrade sequence itself is `lib/brew-upgrade.sh`, shared with the homebrew-update cron |
+| `brewup.sh` | The manual Homebrew upgrade (`brewup`): `brew update`, brew pins and pin-level upgrades (`dotctl versions pins`/`auto`), `brew upgrade --greedy` (formulae and every cask), `autoremove` + `cleanup -s`, cask-shipped Claude skill links, the nvim updates (`lib/nvim-update.lua`: Lazy plugin sync, treesitter parsers, Mason packages; the changed `lazy-lock.json` and `mason-lock.json` are each committed on their own as `feat: nvim — plugin updates` / `mason updates`, so `nvim-plugins` and `nvim-mason` drift is triaged too), then a report of tools off their tested version in `.versions` and an immediate triage of them. `brewup -n` previews without installing. The upgrade sequence itself is `lib/brew-upgrade.sh`, shared with the homebrew-update cron |
 | `cmcp.sh` | Starts Claude Code with the default MCP servers (`DEFAULTS`, also what the `claude()` wrapper loads via `-p`) plus any named: `cmcp notion`, `-x` drops a default, `-0` none, `-d` prints the set, `-c` checks via `claude mcp list`, `-l` lists connectors, args after `--` go to `claude` |
 | `com.sh` | Git commit helper with conventional commit prefixes and branch ticket references |
 | `gt.sh` | Opens a Ghostty window with the `no-tmux` profile (`gt.sh no_tmux`, called from `tt.sh`) |
