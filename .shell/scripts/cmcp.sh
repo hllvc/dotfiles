@@ -70,7 +70,7 @@ declare -A CONNECTORS=(
 # A default that is signed out or no longer configured is skipped with a note.
 DEFAULTS=(
   claude-docs microsoft-365 slack gmail
-  fathom granola meetings clickhouse
+  yogurt fathom granola meetings clickhouse
   linear-server dew 'StackGuardian-*'
 )
 
